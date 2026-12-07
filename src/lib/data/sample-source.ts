@@ -40,6 +40,8 @@ function build(mode: SampleMode) {
     current_handicap_index: null,
     previous_handicap_index: null,
     is_active: true,
+    photo_path: null,
+    invited_at: null,
   }));
 
   const season: SeasonRow = {
@@ -145,7 +147,7 @@ function build(mode: SampleMode) {
     : [];
 
   const handicaps: HandicapRow[] = [];
-  const playoffs: PlayoffRow[] = [];
+  const playoffs: PlayoffRow[] = mode === "season" ? [{ season_id: past.id, team_id: id("e", 6), seed: 2, round: 3, match_id: null, advancement_status: "champion" }] : [];
   return { players, seasons, teams: [...teams, ...pastTeams], courses, holes, matches, scorecards, standings, stats, handicaps, playoffs };
 }
 
@@ -174,5 +176,12 @@ export function sampleSource(mode: SampleMode): LeagueSource {
     playoffs: async (seasonId) => d.playoffs.filter((p) => p.season_id === seasonId),
     memberCounts: async () => ({ members: 1, admins: 1 }),
     coursesWithHoles: async () => d.courses.length,
+    allTeams: async () => d.teams,
+    allMatches: async () => d.matches,
+    allHoles: async () => d.holes,
+    allPlayoffs: async () => d.playoffs,
+    scorecardsFor: async (ids) => d.scorecards.filter((c) => ids.includes(c.match_id)),
+    photoUrls: async () => new Map(),
+    profiles: async () => [{ id: "sample-viewer", full_name: "Sample Admin", email: "admin@example.com", role: "admin" as const, is_active: true }],
   };
 }

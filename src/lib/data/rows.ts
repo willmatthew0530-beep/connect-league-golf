@@ -7,6 +7,7 @@ export interface SeasonRow { id: string; name: string; start_date: string; end_d
 export interface PlayerRow {
   id: string; user_id: string | null; first_name: string; last_name: string; email: string;
   current_handicap_index: number | null; previous_handicap_index: number | null; is_active: boolean;
+  photo_path: string | null; invited_at: string | null;
 }
 export interface TeamRow { id: string; season_id: string; name: string; slug: string; player_1_id: string; player_2_id: string; logo_url: string | null }
 export interface CourseRow { id: string; name: string; facility: string }
@@ -51,5 +52,14 @@ export interface LeagueSource {
   handicaps(playerId: string): Promise<HandicapRow[]>;
   playoffs(seasonId: string): Promise<PlayoffRow[]>;
   memberCounts(): Promise<{ members: number; admins: number }>;
+  allTeams(): Promise<TeamRow[]>;
+  allMatches(): Promise<MatchRow[]>;
+  allHoles(): Promise<HoleRow[]>;
+  allPlayoffs(): Promise<PlayoffRow[]>;
+  scorecardsFor(matchIds: string[]): Promise<ScorecardRow[]>;
+  /** Short-lived URLs for player photos, keyed by storage path. */
+  photoUrls(paths: string[]): Promise<Map<string, string>>;
+  /** All accounts (admins only; others see just their own). */
+  profiles(): Promise<ProfileRow[]>;
   coursesWithHoles(): Promise<number>;
 }

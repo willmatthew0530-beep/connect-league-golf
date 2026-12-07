@@ -74,7 +74,7 @@ export function StandingsTable({ rows, compact = false, highlightTeamId }: { row
                   <span className={`inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold ${pos === 1 && r.matchesPlayed > 0 ? "bg-gold-500 text-forest-950" : "text-muted"}`}>{pos}</span>
                 </td>
                 <td className="py-2.5 pr-2">
-                  <Link href={`/standings#${r.team.slug}`} className="flex min-w-0 items-center gap-2.5">
+                  <Link href={`/teams/${r.team.id}`} className="flex min-w-0 items-center gap-2.5">
                     {!compact && <TeamMark name={r.team.name} size="sm" />}
                     <span className="min-w-0">
                       <span className="block truncate font-medium text-ink">{r.team.name}</span>

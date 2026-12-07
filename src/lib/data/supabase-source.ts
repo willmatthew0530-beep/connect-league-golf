@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { LeagueSource } from "./rows";
+import type { LeagueSource, ScorecardRow } from "./rows";
 
 // Reads league data as the signed-in user, so row-level security applies.
 export async function supabaseSource(): Promise<LeagueSource> {
@@ -31,7 +31,7 @@ export async function supabaseSource(): Promise<LeagueSource> {
       rows(
         db
           .from("players")
-          .select("id, user_id, first_name, last_name, email, current_handicap_index, previous_handicap_index, is_active")
+          .select("id, user_id, first_name, last_name, email, current_handicap_index, previous_handicap_index, is_active, photo_path, invited_at")
           .order("last_name"),
       ),
     teams: (seasonId) =>
@@ -99,6 +99,32 @@ export async function supabaseSource(): Promise<LeagueSource> {
       const admins = await db.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("is_active", true);
       return { members: all.count ?? 0, admins: admins.count ?? 0 };
     },
+    allTeams: () => rows(db.from("teams").select("id, season_id, name, slug, player_1_id, player_2_id, logo_url")),
+    allMatches: () => rows(db.from("matches").select("id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin").order("match_date")),
+    allHoles: () => rows(db.from("holes").select("course_id, hole_number, par, stroke_index")),
+    allPlayoffs: () => rows(db.from("playoffs").select("season_id, team_id, seed, round, match_id, advancement_status")),
+    async scorecardsFor(matchIds) {
+      if (matchIds.length === 0) return [];
+      const out = [];
+      for (let i = 0; i < matchIds.length; i += 100) {
+        out.push(
+          ...(await rows<ScorecardRow>(
+            db
+              .from("scorecards")
+              .select("match_id, hole_sequence, course_hole_number, team_a_gross, team_b_gross, team_a_net, team_b_net, hole_winner")
+              .in("match_id", matchIds.slice(i, i + 100)),
+          )),
+        );
+      }
+      return out;
+    },
+    async photoUrls(paths) {
+      const unique = [...new Set(paths.filter(Boolean))];
+      if (unique.length === 0) return new Map();
+      const { data } = await db.storage.from("player-photos").createSignedUrls(unique, 60 * 60);
+      return new Map((data ?? []).filter((d) => d.signedUrl && d.path).map((d) => [d.path as string, d.signedUrl]));
+    },
+    profiles: () => rows(db.from("profiles").select("id, full_name, email, role, is_active").order("email")),
     async coursesWithHoles() {
       const data = await rows<{ course_id: string }>(db.from("holes").select("course_id"));
       return new Set(data.map((h) => h.course_id)).size;

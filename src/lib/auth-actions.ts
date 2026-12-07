@@ -43,3 +43,25 @@ export async function signOut() {
   await supabase.auth.signOut();
   redirect("/sign-in");
 }
+
+const passwordSchema = z
+  .object({
+    password: z.string().min(8, "Use at least 8 characters."),
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, "The two passwords don't match.");
+
+export interface PasswordState {
+  error?: string;
+}
+
+export async function setPassword(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
+  const parsed = passwordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check your password." };
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { error: "Your sign-in link has expired. Ask the commissioner for a new invitation." };
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) return { error: error.message };
+  redirect("/");
+}

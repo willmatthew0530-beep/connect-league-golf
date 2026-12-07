@@ -1,3 +1,5 @@
+import type { StatLine } from "./stats";
+
 // View models used by pages. They are shaped for display, not for storage.
 
 export type SeasonStatus = "draft" | "scheduled" | "active" | "playoffs" | "completed";
@@ -90,6 +92,7 @@ export interface PlayerSeasonStats {
 
 export interface PlayerSummary extends PlayerRef {
   isActive: boolean;
+  photoUrl: string | null;
   currentHandicapIndex: number | null;
   team: Pick<Team, "id" | "name" | "slug"> | null; // team in the current season
 }
@@ -101,10 +104,27 @@ export interface HandicapEntry {
   reference: string | null;
 }
 
-export interface PlayerDetail extends PlayerSummary {
+export interface PlayerProfile extends PlayerSummary {
   previousHandicapIndex: number | null;
   handicapHistory: HandicapEntry[];
-  seasons: (PlayerSeasonStats & { seasonName: string })[];
+  /** One entry per season the player was on a team, newest first. */
+  seasons: { seasonId: string; seasonName: string; team: Pick<Team, "id" | "name" | "slug">; line: StatLine }[];
+  career: StatLine;
+}
+
+export interface TeamProfile {
+  team: Team;
+  season: Season;
+  standing: StandingRow | null;
+  rankLabel: string | null;
+  players: PlayerSummary[];
+  /** Sum of both handicap indexes, only when both are recorded. */
+  combinedHandicapIndex: number | null;
+  line: StatLine;
+  matches: MatchSummary[];
+  headToHead: { opponentName: string; opponentTeamId: string | null; wins: number; losses: number; ties: number }[];
+  championships: { seasonId: string; seasonName: string }[];
+  pastSeasons: { seasonId: string; seasonName: string; teamId: string; teamName: string; line: StatLine }[];
 }
 
 export interface PlayoffEntry {
@@ -133,4 +153,31 @@ export interface AdminOverview {
   matchesInCurrentSeason: number;
   members: number;
   admins: number;
+}
+
+/** A player as the admin sees them, including account status. */
+export interface AdminPlayer extends PlayerSummary {
+  email: string;
+  account: "linked" | "invited" | "none";
+  invitedAt: string | null;
+}
+
+export interface AdminPlayerDetail extends AdminPlayer {
+  handicapHistory: HandicapEntry[];
+  /** True when the player has a team, handicap record or account, so removal must be a deactivation. */
+  hasHistory: boolean;
+  isViewer: boolean;
+}
+
+export interface AdminTeam extends Team {
+  /** Final matches already played; partners are fixed once there are any. */
+  finalMatches: number;
+}
+
+export interface AdminSeason {
+  season: Season;
+  teams: AdminTeam[];
+  /** Active players not yet on a team this season. */
+  available: PlayerRef[];
+  matches: number;
 }

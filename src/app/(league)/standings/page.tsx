@@ -54,7 +54,7 @@ export default async function StandingsPage() {
                   <div id={row.team.slug} className="flex items-center gap-3">
                     <TeamMark name={row.team.name} />
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-forest-900">{row.team.name}</p>
+                      <Link href={`/teams/${row.team.id}`} className="block truncate font-semibold text-forest-900 hover:text-forest-700">{row.team.name}</Link>
                       <p className="tabular text-xs text-muted">{row.wins}-{row.losses}-{row.ties} · {row.points} pts</p>
                     </div>
                   </div>

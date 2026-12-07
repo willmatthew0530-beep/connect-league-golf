@@ -1,0 +1,154 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Flag, Lock, Plus, Settings2 } from "lucide-react";
+import { ActionForm, Field, SelectField } from "@/components/admin-forms";
+import { BackLink, Notice, SEASON_STATUS } from "@/components/admin-nav";
+import { Card, CardHeader, EmptyState, PageHeader, TeamMark } from "@/components/ui";
+import {
+  changePartners, createTeam, deleteSeason, deleteTeam, renameTeam, setSeasonStatus, updateSeason,
+} from "@/lib/admin/actions";
+import { getAdminSeason } from "@/lib/data/league";
+import type { PlayerRef } from "@/lib/league/types";
+
+export const metadata = { title: "Season" };
+
+const TEAMS_PER_SEASON = 8;
+
+const NEXT_STEP: Record<string, { status: string; label: string; detail: string } | null> = {
+  draft: { status: "scheduled", label: "Publish season", detail: "Needs all 8 teams. After publishing, partners are locked for the season and the rules are frozen." },
+  scheduled: { status: "active", label: "Start the season", detail: "Marks the season as in play." },
+  active: { status: "playoffs", label: "Move to playoffs", detail: "Regular season is over; playoff matches begin." },
+  playoffs: { status: "completed", label: "Complete season", detail: "Final. The season moves to history and can't be reopened." },
+  completed: null,
+};
+
+const options = (players: PlayerRef[]) =>
+  players.map((p) => ({ value: p.id, label: `${p.firstName} ${p.lastName}` }));
+
+export default async function AdminSeasonPage({ params }: PageProps<"/admin/seasons/[id]">) {
+  const { id } = await params;
+  const data = await getAdminSeason(id);
+  if (!data) notFound();
+  const { season, teams, available } = data;
+  const isDraft = season.status === "draft";
+  const next = NEXT_STEP[season.status];
+
+  return (
+    <>
+      <BackLink href="/admin/seasons">Seasons</BackLink>
+      <PageHeader eyebrow={SEASON_STATUS[season.status]} title={season.name} description={`${teams.length} of ${TEAMS_PER_SEASON} teams · ${data.matches} matches scheduled`} />
+
+      {!isDraft && (
+        <Notice tone="info">
+          <Lock className="mr-1.5 inline size-4 align-[-3px]" aria-hidden />
+          This season is published, so partners are permanent. Team names can still be edited; results always stay with the team.
+        </Notice>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[1fr_22rem] lg:items-start">
+        <div className="space-y-5">
+          <Card>
+            <CardHeader title={`Teams · ${teams.length} of ${TEAMS_PER_SEASON}`} icon={<Flag className="size-4" />} />
+            {teams.length === 0 ? (
+              <EmptyState title="No teams yet">Pair the 16 players into 8 teams using the form.</EmptyState>
+            ) : (
+              <ul className="divide-y divide-line">
+                {teams.map((t) => {
+                  const canChangePartners = isDraft && t.finalMatches === 0;
+                  const partnerOptions = options([...t.players, ...available]);
+                  return (
+                    <li key={t.id} className="space-y-4 px-4 py-4 sm:px-5">
+                      <div className="flex items-center gap-3">
+                        <TeamMark name={t.name} />
+                        <div className="min-w-0 flex-1">
+                          <Link href={`/teams/${t.id}`} className="font-semibold text-forest-900 hover:underline">{t.name}</Link>
+                          <p className="text-sm text-muted">{t.players[0].firstName} {t.players[0].lastName} &amp; {t.players[1].firstName} {t.players[1].lastName}</p>
+                        </div>
+                      </div>
+                      <details className="group rounded-lg border border-line">
+                        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium text-forest-700">
+                          <Settings2 className="size-4" aria-hidden />Edit team
+                        </summary>
+                        <div className="space-y-5 border-t border-line px-3 py-4">
+                          <ActionForm action={renameTeam} hidden={{ id: t.id }} submitLabel="Save name">
+                            <Field label="Team name" name="name" defaultValue={t.name} required />
+                          </ActionForm>
+                          {canChangePartners ? (
+                            <ActionForm action={changePartners} hidden={{ id: t.id, season_id: season.id, name: t.name }} submitLabel="Save partners">
+                              <div className="grid gap-3 sm:grid-cols-2">
+                                <SelectField label="Player 1" name="player_1_id" defaultValue={t.players[0].id} options={partnerOptions} />
+                                <SelectField label="Player 2" name="player_2_id" defaultValue={t.players[1].id} options={partnerOptions} />
+                              </div>
+                            </ActionForm>
+                          ) : (
+                            <p className="text-sm text-muted"><Lock className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />Partners are permanent for this season.</p>
+                          )}
+                          {isDraft && (
+                            <ActionForm action={deleteTeam} hidden={{ id: t.id }} submitLabel="Remove team" variant="danger" confirm={`Remove ${t.name} from ${season.name}?`} />
+                          )}
+                        </div>
+                      </details>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </div>
+
+        <div className="space-y-5">
+          {isDraft && teams.length < TEAMS_PER_SEASON && (
+            <Card>
+              <CardHeader title="Add a team" icon={<Plus className="size-4" />} />
+              <div className="px-4 py-4 sm:px-5">
+                {available.length < 2 ? (
+                  <p className="text-sm text-muted">
+                    Every active player is already on a team. <Link href="/admin/players" className="font-medium text-forest-700 hover:underline">Add players</Link> first.
+                  </p>
+                ) : (
+                  <ActionForm action={createTeam} hidden={{ season_id: season.id }} submitLabel="Add team" resetOnSuccess>
+                    <Field label="Team name" name="name" required />
+                    <SelectField label="Player 1" name="player_1_id" placeholder="Choose a player" options={options(available)} required />
+                    <SelectField label="Player 2" name="player_2_id" placeholder="Choose a partner" options={options(available)} required />
+                  </ActionForm>
+                )}
+              </div>
+            </Card>
+          )}
+
+          {next && (
+            <Card>
+              <CardHeader title="Season status" />
+              <div className="space-y-3 px-4 py-4 text-sm sm:px-5">
+                <p className="text-muted">{next.detail}</p>
+                <ActionForm
+                  action={setSeasonStatus}
+                  hidden={{ id: season.id, status: next.status }}
+                  submitLabel={next.label}
+                  variant="gold"
+                  confirm={`${next.label}? This can't be undone.`}
+                />
+              </div>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader title="Season details" />
+            <div className="space-y-5 px-4 py-4 sm:px-5">
+              <ActionForm action={updateSeason} hidden={{ id: season.id }} submitLabel="Save season">
+                <Field label="Name" name="name" defaultValue={season.name} required />
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Start date" name="start_date" type="date" defaultValue={season.startDate} required />
+                  <Field label="End date" name="end_date" type="date" defaultValue={season.endDate} required />
+                </div>
+              </ActionForm>
+              {isDraft && (
+                <ActionForm action={deleteSeason} hidden={{ id: season.id }} submitLabel="Delete draft season" variant="danger" confirm={`Delete ${season.name} and its teams?`} />
+              )}
+            </div>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

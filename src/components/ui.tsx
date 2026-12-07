@@ -95,3 +95,22 @@ export function TeamMark({ name, size = "md" }: { name: string; size?: "sm" | "m
     </span>
   );
 }
+
+/** Player photo, or initials when there is no photo. */
+export function Avatar({ name, url, size = "md" }: { name: { firstName: string; lastName: string }; url?: string | null; size?: "sm" | "md" | "lg" | "xl" }) {
+  const dims = { sm: "size-8 text-xs", md: "size-10 text-sm", lg: "size-16 text-xl", xl: "size-24 text-3xl" }[size];
+  const initials = `${name.firstName[0] ?? ""}${name.lastName[0] ?? ""}`.toUpperCase();
+  if (url) {
+    // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URLs; next/image would cache them
+    return <img src={url} alt="" className={`${dims} shrink-0 rounded-full object-cover ring-1 ring-line`} />;
+  }
+  return (
+    <span className={`${dims} inline-flex shrink-0 items-center justify-center rounded-full bg-forest-50 font-semibold text-forest-700 ring-1 ring-line`} aria-hidden>
+      {initials}
+    </span>
+  );
+}
+
+export function formatHandicap(n: number | null): string {
+  return n === null ? "–" : n < 0 ? `+${Math.abs(n).toFixed(1)}` : n.toFixed(1);
+}

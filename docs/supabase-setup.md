@@ -41,6 +41,18 @@ In **Authentication > URL Configuration**, once the app is on Vercel:
 - **Site URL**: the production URL, e.g. `https://connect-league-golf.vercel.app`
 - **Redirect URLs**: add `http://localhost:3000/**` and `https://*.vercel.app/**`
 
+### Invitations
+
+Admins invite players from **Admin > Players > (player) > Invite**. The email
+link lands on `/auth/confirm`, which signs the player in and sends them to
+`/account/password` to choose a password. Their account links to their player
+record automatically by email.
+
+Invitations need `SUPABASE_SECRET_KEY` in Vercel (section 4) and the Site URL
+and Redirect URLs above. Supabase's built-in email sender is rate limited
+(a few emails an hour); for inviting all 16 players at once, set up custom
+SMTP under **Authentication > Emails > SMTP Settings**, or send them in batches.
+
 ## 3. Create the first admin
 
 1. **Authentication > Users > Add user > Create new user**. Enter your email
@@ -60,7 +72,9 @@ the database refuses to remove the last admin.
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Project Settings > API | `.env.local`, Vercel |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Project Settings > API Keys (`sb_publishable_…`) | `.env.local`, Vercel |
-| `SUPABASE_SECRET_KEY` | Project Settings > API Keys (`sb_secret_…`) | Vercel only (server). Needed from the invite feature onward. Never commit it or paste it in chat. |
+| `SUPABASE_SECRET_KEY` | Project Settings > API Keys (`sb_secret_…`) | Vercel only, type **Secret** (no `NEXT_PUBLIC_` prefix). Used only to send invitations. Never commit it or paste it in chat. |
+
+The two `NEXT_PUBLIC_` values must be Vercel type **Config**, not Secret.
 
 The publishable key is designed to be public: it can only do what row-level
 security allows.
@@ -70,7 +84,7 @@ security allows.
 Either:
 
 - Open `/status` on the running app (local or Vercel). It should say
-  **Connected to Supabase**, schema version `20261207210300`, 15 tables.
+  **Connected to Supabase**, schema version `20261207230000`, 15 tables.
 - Or run `select public.app_health();` in the SQL Editor.
 
 ## What the database contains

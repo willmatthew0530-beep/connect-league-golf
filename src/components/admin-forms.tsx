@@ -1,0 +1,102 @@
+"use client";
+
+import { useActionState, useEffect, useRef, type ReactNode } from "react";
+import type { ActionState } from "@/lib/admin/actions";
+
+type Action = (state: ActionState, formData: FormData) => Promise<ActionState>;
+
+const BUTTON = {
+  primary: "bg-forest-700 text-white hover:bg-forest-900",
+  secondary: "border border-line bg-white text-forest-900 hover:bg-forest-50",
+  danger: "border border-loss/30 bg-white text-loss hover:bg-loss/5",
+  gold: "bg-gold-500 text-forest-950 hover:bg-gold-600 hover:text-white",
+};
+
+/**
+ * A form wired to a server action. Shows the action's message underneath and
+ * disables the button while it runs. `confirm` asks before submitting.
+ */
+export function ActionForm({
+  action, children, submitLabel, pendingLabel, variant = "primary", confirm, resetOnSuccess, className = "", hidden,
+}: {
+  action: Action;
+  children?: ReactNode;
+  submitLabel: string;
+  pendingLabel?: string;
+  variant?: keyof typeof BUTTON;
+  confirm?: string;
+  resetOnSuccess?: boolean;
+  className?: string;
+  hidden?: Record<string, string>;
+}) {
+  const [state, formAction, pending] = useActionState<ActionState, FormData>(action, {});
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (resetOnSuccess && state.ok) ref.current?.reset();
+  }, [state, resetOnSuccess]);
+
+  return (
+    <form
+      ref={ref}
+      action={formAction}
+      className={`space-y-3 ${className}`}
+      onSubmit={(e) => {
+        if (confirm && !window.confirm(confirm)) e.preventDefault();
+      }}
+    >
+      {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+      {children}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          disabled={pending}
+          className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-60 ${BUTTON[variant]}`}
+        >
+          {pending ? pendingLabel ?? "Saving…" : submitLabel}
+        </button>
+        {state.ok && !pending && <p role="status" className="text-sm text-win">{state.ok}</p>}
+      </div>
+      {state.error && !pending && <p role="alert" className="rounded-lg bg-loss/10 px-3 py-2 text-sm text-loss">{state.error}</p>}
+    </form>
+  );
+}
+
+const INPUT = "block min-h-11 w-full rounded-lg border border-line bg-white px-3 text-base outline-none focus:border-forest-600 focus:ring-2 focus:ring-forest-100 sm:text-sm";
+
+export function Field({
+  label, name, type = "text", defaultValue, required, hint, placeholder, inputMode, accept, autoComplete,
+}: {
+  label: string; name: string; type?: string; defaultValue?: string; required?: boolean; hint?: string; placeholder?: string;
+  inputMode?: "decimal" | "email" | "text"; accept?: string; autoComplete?: string;
+}) {
+  const id = `f-${name}`;
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-ink">{label}</label>
+      <input
+        id={id} name={name} type={type} defaultValue={defaultValue} required={required} placeholder={placeholder}
+        inputMode={inputMode} accept={accept} autoComplete={autoComplete ?? "off"}
+        className={type === "file" ? "block w-full text-sm text-muted file:mr-3 file:min-h-11 file:rounded-lg file:border-0 file:bg-forest-50 file:px-4 file:text-sm file:font-semibold file:text-forest-900" : INPUT}
+      />
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
+  );
+}
+
+export function SelectField({
+  label, name, options, defaultValue, required, placeholder, hint,
+}: {
+  label: string; name: string; options: { value: string; label: string }[]; defaultValue?: string; required?: boolean; placeholder?: string; hint?: string;
+}) {
+  const id = `f-${name}`;
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1 block text-sm font-medium text-ink">{label}</label>
+      <select id={id} name={name} defaultValue={defaultValue ?? ""} required={required} className={INPUT}>
+        {placeholder && <option value="" disabled>{placeholder}</option>}
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
+    </div>
+  );
+}
