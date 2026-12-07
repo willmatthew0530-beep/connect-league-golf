@@ -2,6 +2,10 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { LeagueSource, ScorecardRow } from "./rows";
 
+const MATCH_COLS =
+  "id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, start_hole, tee_id, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin";
+const HOLE_COLS = "course_id, hole_number, par, stroke_index, yardage";
+
 // Reads league data as the signed-in user, so row-level security applies.
 export async function supabaseSource(): Promise<LeagueSource> {
   const db = await createClient();
@@ -36,15 +40,16 @@ export async function supabaseSource(): Promise<LeagueSource> {
       ),
     teams: (seasonId) =>
       rows(db.from("teams").select("id, season_id, name, slug, player_1_id, player_2_id, logo_url").eq("season_id", seasonId).order("name")),
-    courses: () => rows(db.from("courses").select("id, name, facility").order("name")),
+    courses: () => rows(db.from("courses").select("id, name, facility, city, is_active, data_source, notes").order("name")),
+    tees: () => rows(db.from("tees").select("id, course_id, name, course_rating, slope_rating, data_source, verified_at").order("name")),
     holes: (courseId) =>
-      rows(db.from("holes").select("course_id, hole_number, par, stroke_index").eq("course_id", courseId).order("hole_number")),
+      rows(db.from("holes").select(HOLE_COLS).eq("course_id", courseId).order("hole_number")),
     matches: (seasonId) =>
       rows(
         db
           .from("matches")
           .select(
-            "id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin",
+            MATCH_COLS,
           )
           .eq("season_id", seasonId)
           .order("match_date")
@@ -54,7 +59,7 @@ export async function supabaseSource(): Promise<LeagueSource> {
       const { data, error } = await db
         .from("matches")
         .select(
-          "id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin",
+          MATCH_COLS,
         )
         .eq("id", id)
         .maybeSingle();
@@ -100,8 +105,8 @@ export async function supabaseSource(): Promise<LeagueSource> {
       return { members: all.count ?? 0, admins: admins.count ?? 0 };
     },
     allTeams: () => rows(db.from("teams").select("id, season_id, name, slug, player_1_id, player_2_id, logo_url")),
-    allMatches: () => rows(db.from("matches").select("id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin").order("match_date")),
-    allHoles: () => rows(db.from("holes").select("course_id, hole_number, par, stroke_index")),
+    allMatches: () => rows(db.from("matches").select(MATCH_COLS).order("match_date")),
+    allHoles: () => rows(db.from("holes").select(HOLE_COLS)),
     allPlayoffs: () => rows(db.from("playoffs").select("season_id, team_id, seed, round, match_id, advancement_status")),
     async scorecardsFor(matchIds) {
       if (matchIds.length === 0) return [];

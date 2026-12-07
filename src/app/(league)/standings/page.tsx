@@ -68,7 +68,7 @@ export default async function StandingsPage() {
                     {last.map((m) => {
                       const r = m.winnerTeamId === null ? "H" : m.winnerTeamId === row.team.id ? "W" : "L";
                       return (
-                        <span key={m.id} title={`Week ${m.weekNumber}`} className={`inline-flex size-6 items-center justify-center rounded text-[11px] font-bold ${r === "W" ? "bg-win text-white" : r === "L" ? "bg-loss/15 text-loss" : "bg-surface text-muted"}`}>{r}</span>
+                        <span key={m.id} title={`Round ${m.weekNumber}`} className={`inline-flex size-6 items-center justify-center rounded text-[11px] font-bold ${r === "W" ? "bg-win text-white" : r === "L" ? "bg-loss/15 text-loss" : "bg-surface text-muted"}`}>{r}</span>
                       );
                     })}
                   </div>

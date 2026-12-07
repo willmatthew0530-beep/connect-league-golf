@@ -9,11 +9,11 @@ export default async function AdminPage() {
   const [o, season] = await Promise.all([getAdminOverview(), getCurrentSeason()]);
 
   const steps = [
-    { done: o.courses > 0 && o.coursesWithHoles === o.courses, icon: MapPin, title: "Courses and scorecards", href: undefined, detail: o.courses === 0 ? "Add the two Hidden Lake courses with par and stroke index from the official scorecard." : `${o.coursesWithHoles} of ${o.courses} courses have hole data.` },
+    { done: o.courses > 0 && o.coursesWithHoles === o.courses, icon: MapPin, title: "Courses and scorecards", href: "/admin/courses", detail: o.courses === 0 ? "Add the two Hidden Lake courses with par and stroke index from the official scorecard." : `${o.coursesWithHoles} of ${o.courses} courses have hole data.` },
     { done: o.activePlayers >= 16, icon: Users, title: "Players", href: "/admin/players", detail: `${o.activePlayers} of 16 active players added.` },
     { done: o.seasons > 0, icon: Flag, title: "Season and rules", href: "/admin/seasons", detail: season ? `${season.name} (${season.status}).` : "Create the season and confirm points, tiebreakers and playoff format." },
     { done: o.teamsInCurrentSeason >= 8, icon: ListOrdered, title: "Teams", href: season ? `/admin/seasons/${season.id}` : "/admin/seasons", detail: `${o.teamsInCurrentSeason} of 8 teams set for the current season.` },
-    { done: o.matchesInCurrentSeason >= 28, icon: CalendarDays, title: "Schedule", href: undefined, detail: `${o.matchesInCurrentSeason} of 28 regular-season matches scheduled.` },
+    { done: o.matchesInCurrentSeason >= 28, icon: CalendarDays, title: "Schedule", href: season ? `/admin/seasons/${season.id}/schedule` : "/admin/seasons", detail: `${o.matchesInCurrentSeason} of 28 regular-season matches scheduled.` },
   ];
   const doneCount = steps.filter((s) => s.done).length;
 
@@ -32,6 +32,8 @@ export default async function AdminPage() {
         {[
           { href: "/admin/players", icon: Users, title: "Players", detail: "Add, invite, photos, handicaps, activate or deactivate" },
           { href: "/admin/seasons", icon: Flag, title: "Seasons and teams", detail: "Create seasons, name teams and pair partners" },
+          { href: season ? `/admin/seasons/${season.id}/schedule` : "/admin/seasons", icon: CalendarDays, title: "Schedule", detail: "Generate the season, edit, postpone or cancel matches" },
+          { href: "/admin/courses", icon: MapPin, title: "Courses", detail: "Scorecards, tees and ratings from verified sources" },
         ].map(({ href, icon: Icon, title, detail }) => (
           <Link key={href} href={href} className="flex items-center gap-4 rounded-xl border border-line bg-white px-4 py-4 transition-colors hover:border-forest-600 sm:px-5">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-forest-900 text-gold-500"><Icon className="size-5" aria-hidden /></span>
@@ -61,7 +63,7 @@ export default async function AdminPage() {
           ))}
         </ol>
         <p className="border-t border-line px-4 py-3 text-xs text-muted sm:px-5">
-          Player, season and team tools are ready. Forms for courses and the schedule come in a later step; until then those can be entered in the Supabase Table Editor.
+          Everything above can be managed from these pages. Scoring and playoff tools come in later steps.
         </p>
       </Card>
     </>

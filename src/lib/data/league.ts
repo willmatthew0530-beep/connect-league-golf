@@ -3,7 +3,7 @@ import { cache } from "react";
 import { pickCurrentSeason, sortStandings } from "@/lib/league/dashboard";
 import { EMPTY_LINE, headToHead, partnershipKey, resultFor, statLine, type Round } from "@/lib/league/stats";
 import type {
-  AdminOverview, AdminPlayer, AdminPlayerDetail, AdminSeason, MatchDetail, PlayerProfile, PlayerSummary, PlayoffEntry, Season, Team, TeamProfile, Viewer,
+  AdminOverview, AdminPlayer, AdminPlayerDetail, AdminSchedule, AdminSeason, CourseInfo, MatchDetail, PlayerProfile, PlayerSummary, PlayoffEntry, Season, Team, TeamProfile, Viewer,
 } from "@/lib/league/types";
 import { toMatchSummaries, toSeason, toStandings, toStats, toTeams } from "./mappers";
 import type { LeagueSource } from "./rows";
@@ -324,6 +324,40 @@ export const getAdminSeason = cache(async (seasonId: string): Promise<AdminSeaso
       .sort((a, b) => a.lastName.localeCompare(b.lastName)),
     matches: matches.length,
   };
+});
+
+export const getCourses = cache(async (): Promise<CourseInfo[]> => {
+  const src = await getSource();
+  const [courses, holes, tees, matches] = await Promise.all([getCourseRows(), src.allHoles(), src.tees(), src.allMatches()]);
+  return courses.map((c) => ({
+    id: c.id,
+    name: c.name,
+    facility: c.facility,
+    city: c.city,
+    isActive: c.is_active,
+    dataSource: c.data_source,
+    notes: c.notes,
+    holes: holes
+      .filter((h) => h.course_id === c.id)
+      .sort((a, b) => a.hole_number - b.hole_number)
+      .map((h) => ({ number: h.hole_number, par: h.par, strokeIndex: h.stroke_index, yardage: h.yardage })),
+    tees: tees
+      .filter((t) => t.course_id === c.id)
+      .map((t) => ({
+        id: t.id, courseId: t.course_id, name: t.name,
+        courseRating: t.course_rating === null ? null : Number(t.course_rating),
+        slopeRating: t.slope_rating, dataSource: t.data_source, verifiedAt: t.verified_at,
+      })),
+    matches: matches.filter((m) => m.course_id === c.id).length,
+  }));
+});
+
+export const getAdminSchedule = cache(async (seasonId: string): Promise<AdminSchedule | null> => {
+  if (!/^[0-9a-f-]{36}$/i.test(seasonId)) return null;
+  const season = (await getSeasons()).find((s) => s.id === seasonId);
+  if (!season) return null;
+  const [{ teams, matches }, courses] = await Promise.all([getSeasonData(seasonId), getCourses()]);
+  return { season, teams: [...teams].sort((a, b) => a.name.localeCompare(b.name)), matches, courses };
 });
 
 export const isSampleData = () => sampleMode() !== null;

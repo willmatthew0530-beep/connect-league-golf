@@ -69,13 +69,13 @@ function build(mode: SampleMode) {
     : [];
 
   const courses: CourseRow[] = [
-    { id: id("c", 1), name: "Course A (sample)", facility: "Hidden Lake Golf Club" },
-    { id: id("c", 2), name: "Course B (sample)", facility: "Hidden Lake Golf Club" },
+    { id: id("c", 1), name: "Course A (sample)", facility: "Hidden Lake Golf Club", city: "Burlington, Ontario", is_active: true, data_source: null, notes: null },
+    { id: id("c", 2), name: "Course B (sample)", facility: "Hidden Lake Golf Club", city: "Burlington, Ontario", is_active: true, data_source: null, notes: null },
   ];
   const siOrder = [7, 15, 3, 11, 1, 17, 9, 5, 13, 8, 16, 4, 12, 2, 18, 10, 6, 14];
   const pars = [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 3, 4, 5, 4, 4, 3, 4, 5];
   const holes: HoleRow[] = courses.flatMap((c) =>
-    pars.map((par, i) => ({ course_id: c.id, hole_number: i + 1, par, stroke_index: siOrder[i] })),
+    pars.map((par, i) => ({ course_id: c.id, hole_number: i + 1, par, stroke_index: siOrder[i], yardage: null })),
   );
 
   // Single round robin by the circle method: 7 weeks, 4 matches a week.
@@ -107,7 +107,7 @@ function build(mode: SampleMode) {
       const diff = aWon - bWon;
       matches.push({
         id: mid, season_id: season.id, stage: "regular", week_number: week, playoff_round: null,
-        team_a_id: a, team_b_id: b, course_id: course.id, nine, match_date: date,
+        team_a_id: a, team_b_id: b, course_id: course.id, nine, start_hole: first, tee_id: null, match_date: date,
         tee_time: `${17 + Math.floor(k / 2)}:${k % 2 === 0 ? "00" : "10"}:00`,
         status: final ? "final" : "scheduled", team_a_strokes: 0, team_b_strokes: 0,
         winner_team_id: final && diff !== 0 ? (diff > 0 ? a : b) : null,
@@ -166,6 +166,7 @@ export function sampleSource(mode: SampleMode): LeagueSource {
     teams: async (seasonId) => d.teams.filter((t) => t.season_id === seasonId),
     courses: async () => d.courses,
     holes: async (courseId) => d.holes.filter((h) => h.course_id === courseId),
+    tees: async () => [],
     matches: async (seasonId) => d.matches.filter((m) => m.season_id === seasonId),
     match: async (matchId) => d.matches.find((m) => m.id === matchId) ?? null,
     scorecards: async (matchId) => d.scorecards.filter((s) => s.match_id === matchId),

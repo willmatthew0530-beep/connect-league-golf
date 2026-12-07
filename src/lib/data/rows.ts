@@ -10,11 +10,12 @@ export interface PlayerRow {
   photo_path: string | null; invited_at: string | null;
 }
 export interface TeamRow { id: string; season_id: string; name: string; slug: string; player_1_id: string; player_2_id: string; logo_url: string | null }
-export interface CourseRow { id: string; name: string; facility: string }
-export interface HoleRow { course_id: string; hole_number: number; par: number; stroke_index: number }
+export interface CourseRow { id: string; name: string; facility: string; city: string; is_active: boolean; data_source: string | null; notes: string | null }
+export interface TeeRow { id: string; course_id: string; name: string; course_rating: number | string | null; slope_rating: number | null; data_source: string | null; verified_at: string | null }
+export interface HoleRow { course_id: string; hole_number: number; par: number; stroke_index: number; yardage: number | null }
 export interface MatchRow {
   id: string; season_id: string; stage: "regular" | "playoff"; week_number: number; playoff_round: number | null;
-  team_a_id: string; team_b_id: string; course_id: string; nine: "front" | "back"; match_date: string; tee_time: string | null;
+  team_a_id: string; team_b_id: string; course_id: string; nine: "front" | "back" | null; start_hole: number; tee_id: string | null; match_date: string; tee_time: string | null;
   status: MatchStatus; team_a_strokes: number; team_b_strokes: number; winner_team_id: string | null;
   team_a_holes_won: number | null; team_b_holes_won: number | null; result_margin: string | null;
 }
@@ -44,6 +45,7 @@ export interface LeagueSource {
   teams(seasonId: string): Promise<TeamRow[]>;
   courses(): Promise<CourseRow[]>;
   holes(courseId: string): Promise<HoleRow[]>;
+  tees(): Promise<TeeRow[]>;
   matches(seasonId: string): Promise<MatchRow[]>;
   match(id: string): Promise<MatchRow | null>;
   scorecards(matchId: string): Promise<ScorecardRow[]>;

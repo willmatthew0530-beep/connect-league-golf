@@ -35,8 +35,12 @@ export interface MatchSummary {
   playoffRound: number | null;
   date: string; // YYYY-MM-DD
   teeTime: string | null; // HH:MM:SS
+  courseId: string;
   courseName: string;
-  nine: "front" | "back";
+  /** First and last course hole of the nine played (e.g. 10 and 18). */
+  startHole: number;
+  finishHole: number;
+  teeId: string | null;
   status: MatchStatus;
   teamA: Pick<Team, "id" | "name" | "slug">;
   teamB: Pick<Team, "id" | "name" | "slug">;
@@ -180,4 +184,28 @@ export interface AdminSeason {
   /** Active players not yet on a team this season. */
   available: PlayerRef[];
   matches: number;
+}
+
+export interface CourseHole { number: number; par: number; strokeIndex: number; yardage: number | null }
+export interface CourseTee { id: string; courseId: string; name: string; courseRating: number | null; slopeRating: number | null; dataSource: string | null; verifiedAt: string | null }
+
+export interface CourseInfo {
+  id: string;
+  name: string;
+  facility: string;
+  city: string;
+  isActive: boolean;
+  dataSource: string | null;
+  notes: string | null;
+  holes: CourseHole[];
+  tees: CourseTee[];
+  /** Matches (any season) played or scheduled on this course. */
+  matches: number;
+}
+
+export interface AdminSchedule {
+  season: Season;
+  teams: Team[];
+  matches: MatchSummary[];
+  courses: CourseInfo[];
 }

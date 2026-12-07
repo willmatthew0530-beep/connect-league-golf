@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, type ReactNode } from "react";
 import type { ActionState } from "@/lib/admin/actions";
 
 type Action = (state: ActionState, formData: FormData) => Promise<ActionState>;
@@ -69,7 +69,7 @@ export function Field({
   label: string; name: string; type?: string; defaultValue?: string; required?: boolean; hint?: string; placeholder?: string;
   inputMode?: "decimal" | "email" | "text"; accept?: string; autoComplete?: string;
 }) {
-  const id = `f-${name}`;
+  const id = `f-${name}-${useId()}`;
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-medium text-ink">{label}</label>
@@ -84,15 +84,15 @@ export function Field({
 }
 
 export function SelectField({
-  label, name, options, defaultValue, required, placeholder, hint,
+  label, name, options, defaultValue, required, placeholder, hint, disabled,
 }: {
-  label: string; name: string; options: { value: string; label: string }[]; defaultValue?: string; required?: boolean; placeholder?: string; hint?: string;
+  label: string; name: string; options: { value: string; label: string }[]; defaultValue?: string; required?: boolean; placeholder?: string; hint?: string; disabled?: boolean;
 }) {
-  const id = `f-${name}`;
+  const id = `f-${name}-${useId()}`;
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-medium text-ink">{label}</label>
-      <select id={id} name={name} defaultValue={defaultValue ?? ""} required={required} className={INPUT}>
+      <select id={id} name={disabled ? undefined : name} defaultValue={defaultValue ?? ""} required={required} disabled={disabled} className={`${INPUT} disabled:bg-surface disabled:text-muted`}>
         {placeholder && <option value="" disabled>{placeholder}</option>}
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>

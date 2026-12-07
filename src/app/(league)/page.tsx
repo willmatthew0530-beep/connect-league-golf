@@ -71,8 +71,8 @@ export default async function HomePage() {
               {progress.totalWeeks === 0
                 ? "Schedule not published"
                 : progress.finalMatches === 0
-                  ? `${progress.totalWeeks} weeks · starts ${formatMatchDate(season.startDate, { weekday: false })}`
-                  : `Week ${progress.completedWeeks} of ${progress.totalWeeks} complete`}
+                  ? `${progress.totalWeeks} rounds · starts ${formatMatchDate(season.startDate, { weekday: false })}`
+                  : `Round ${progress.completedWeeks} of ${progress.totalWeeks} complete`}
             </span>
           </div>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-forest-800" role="progressbar" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100} aria-label="Matches completed">
@@ -96,7 +96,7 @@ export default async function HomePage() {
           {featured ? (
             <Link href={`/matches/${featured.id}`} className="block px-4 py-5 sm:px-5">
               <p className="text-xs font-medium uppercase tracking-wider text-muted">
-                Week {featured.weekNumber} · {formatMatchDate(featured.date)}
+                Round {featured.weekNumber} · {formatMatchDate(featured.date)}
               </p>
               <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
                 <div className="flex flex-col items-center gap-2">
@@ -110,7 +110,7 @@ export default async function HomePage() {
                 </div>
               </div>
               <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted">
-                <span className="flex items-center gap-1"><MapPin className="size-4" aria-hidden />{featured.courseName} · {nineLabel(featured.nine)}</span>
+                <span className="flex items-center gap-1"><MapPin className="size-4" aria-hidden />{featured.courseName} · {nineLabel(featured)}</span>
                 {featured.teeTime && <span className="flex items-center gap-1"><Clock className="size-4" aria-hidden />{formatTeeTime(featured.teeTime)}</span>}
               </div>
             </Link>
@@ -155,7 +155,7 @@ export default async function HomePage() {
               <p className="mt-3 font-display text-xl text-forest-900">{pow.team.name}</p>
               <p className="text-sm text-muted">{playerName(pow.team.players[0])} & {playerName(pow.team.players[1])}</p>
               <p className="mt-3 inline-flex rounded-full bg-gold-100 px-3 py-1 text-xs font-semibold text-gold-600">
-                Week {pow.weekNumber} · won by {pow.holesUp} {pow.holesUp === 1 ? "hole" : "holes"}
+                Round {pow.weekNumber} · won by {pow.holesUp} {pow.holesUp === 1 ? "hole" : "holes"}
               </p>
               <p className="mt-3 text-xs text-muted">Biggest winning margin of the latest completed week.</p>
             </div>
@@ -179,7 +179,7 @@ export default async function HomePage() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-ink">{m.teamA.name} vs {m.teamB.name}</span>
                       <span className="block truncate text-xs text-muted">
-                        Week {m.weekNumber} · {m.courseName} · {nineLabel(m.nine)}{m.teeTime ? ` · ${formatTeeTime(m.teeTime)}` : ""}
+                        Round {m.weekNumber} · {m.courseName} · {nineLabel(m)}{m.teeTime ? ` · ${formatTeeTime(m.teeTime)}` : ""}
                       </span>
                     </span>
                   </Link>

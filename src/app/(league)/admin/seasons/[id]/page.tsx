@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Flag, Lock, Plus, Settings2 } from "lucide-react";
+import { CalendarDays, ChevronRight, Flag, Lock, Plus, Settings2 } from "lucide-react";
 import { ActionForm, Field, SelectField } from "@/components/admin-forms";
 import { BackLink, Notice, SEASON_STATUS } from "@/components/admin-nav";
 import { Card, CardHeader, EmptyState, PageHeader, TeamMark } from "@/components/ui";
@@ -16,7 +16,7 @@ const TEAMS_PER_SEASON = 8;
 
 const NEXT_STEP: Record<string, { status: string; label: string; detail: string } | null> = {
   draft: { status: "scheduled", label: "Publish season", detail: "Needs all 8 teams. After publishing, partners are locked for the season and the rules are frozen." },
-  scheduled: { status: "active", label: "Start the season", detail: "Marks the season as in play." },
+  scheduled: { status: "active", label: "Start the season", detail: "Marks the season as in play. Needs a complete, balanced regular-season schedule." },
   active: { status: "playoffs", label: "Move to playoffs", detail: "Regular season is over; playoff matches begin." },
   playoffs: { status: "completed", label: "Complete season", detail: "Final. The season moves to history and can't be reopened." },
   completed: null,
@@ -97,6 +97,14 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
         </div>
 
         <div className="space-y-5">
+          <Link href={`/admin/seasons/${season.id}/schedule`} className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-4 hover:border-forest-600 sm:px-5">
+            <span className="flex size-10 items-center justify-center rounded-full bg-forest-900 text-gold-500"><CalendarDays className="size-5" aria-hidden /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-forest-900">Schedule</span>
+              <span className="block text-sm text-muted">{data.matches ? `${data.matches} matches · edit, postpone or cancel` : "Generate the regular season"}</span>
+            </span>
+            <ChevronRight className="size-5 text-muted" aria-hidden />
+          </Link>
           {isDraft && teams.length < TEAMS_PER_SEASON && (
             <Card>
               <CardHeader title="Add a team" icon={<Plus className="size-4" />} />

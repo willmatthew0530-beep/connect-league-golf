@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, List } from "lucide-react";
+import { SeasonCalendar } from "@/components/calendar";
 import { MatchCard } from "@/components/league";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { getCurrentSeason, getSeasonData, getViewer } from "@/lib/data/league";
@@ -18,6 +19,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
   const sp = await searchParams;
   const view = VIEWS.some((v) => v.key === sp.view) ? (sp.view as string) : "all";
   const teamFilter = typeof sp.team === "string" ? sp.team : null;
+  const layout = sp.layout === "calendar" ? "calendar" : "list";
 
   const [viewer, season] = await Promise.all([getViewer(), getCurrentSeason()]);
   if (!season) {
@@ -41,14 +43,16 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
 
   const groups = new Map<string, MatchSummary[]>();
   for (const m of shown) {
-    const key = m.stage === "playoff" ? `Playoffs · Round ${m.playoffRound}` : `Week ${m.weekNumber}`;
+    const key = m.stage === "playoff" ? `Playoffs · Round ${m.playoffRound}` : `Round ${m.weekNumber}`;
     groups.set(key, [...(groups.get(key) ?? []), m]);
   }
 
-  const href = (next: { view?: string; team?: string | null }) => {
+  const href = (next: { view?: string; team?: string | null; layout?: string }) => {
     const p = new URLSearchParams();
     const v = next.view ?? view;
     const t = next.team === undefined ? teamFilter : next.team;
+    const l = next.layout ?? layout;
+    if (l !== "list") p.set("layout", l);
     if (v !== "all") p.set("view", v);
     if (t) p.set("team", t);
     const s = p.toString();
@@ -57,7 +61,21 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
 
   return (
     <>
-      <PageHeader eyebrow={season.name} title="Matches" description="Every matchup, tee time and result for the season." />
+      <PageHeader
+        eyebrow={season.name}
+        title="Matches"
+        description="Every matchup, tee time and result for the season."
+        action={
+          <div className="inline-flex rounded-lg border border-line bg-white p-1" aria-label="Layout">
+            {[{ key: "list", label: "Schedule", Icon: List }, { key: "calendar", label: "Calendar", Icon: CalendarDays }].map(({ key, label, Icon }) => (
+              <Link key={key} href={href({ layout: key })} aria-current={layout === key ? "page" : undefined}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ${layout === key ? "bg-forest-900 text-white" : "text-muted hover:text-ink"}`}>
+                <Icon className="size-4" aria-hidden />{label}
+              </Link>
+            ))}
+          </div>
+        }
+      />
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-line bg-white p-1" role="tablist" aria-label="Filter matches">
@@ -85,7 +103,9 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
         <Card className="mb-5"><EmptyState title="You're not on a team this season">Ask the commissioner to link your account to your player profile.</EmptyState></Card>
       )}
 
-      {groups.size === 0 ? (
+      {layout === "calendar" && shown.length > 0 ? (
+        <SeasonCalendar matches={shown} startDate={season.startDate} endDate={season.endDate} today={today} highlightTeamId={myTeam?.id} />
+      ) : groups.size === 0 ? (
         <Card>
           <EmptyState icon={<CalendarDays className="size-5" />} title={matches.length === 0 ? "Schedule not published yet" : "No matches match this filter"}>
             {matches.length === 0 ? "All regular-season matchups and dates are set before the season starts." : "Try a different filter."}

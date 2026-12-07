@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, Clock, MapPin } from "lucide-react";
+import { ChevronLeft, Clock, MapPin, Pencil } from "lucide-react";
 import { nineLabel } from "@/components/league";
-import { Card, CardHeader, StatusBadge, TeamMark } from "@/components/ui";
-import { getMatchDetail, getSeasonData, getViewer } from "@/lib/data/league";
+import { Card, CardHeader, formatHandicap, StatusBadge, TeamMark } from "@/components/ui";
+import { getCourses, getMatchDetail, getPlayers, getSeasonData, getViewer } from "@/lib/data/league";
 import { formatMatchDate, formatTeeTime, teamPlayersLabel } from "@/lib/league/dashboard";
 
 export const metadata = { title: "Match" };
@@ -12,7 +12,12 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   const { id } = await params;
   const match = await getMatchDetail(id);
   if (!match) notFound();
-  const [{ teams }, viewer] = await Promise.all([getSeasonData(match.seasonId), getViewer()]);
+  const [{ teams }, viewer, players, courses] = await Promise.all([getSeasonData(match.seasonId), getViewer(), getPlayers(), getCourses()]);
+  const tee = courses.flatMap((c) => c.tees).find((t) => t.id === match.teeId) ?? null;
+  const combined = (teamId: string) => {
+    const idx = (teams.find((t) => t.id === teamId)?.players ?? []).map((p) => players.find((x) => x.id === p.id)?.currentHandicapIndex ?? null);
+    return idx.length === 2 && idx.every((v) => v !== null) ? Math.round(((idx[0] as number) + (idx[1] as number)) * 10) / 10 : null;
+  };
   const teamA = teams.find((t) => t.id === match.teamA.id);
   const teamB = teams.find((t) => t.id === match.teamB.id);
   const final = match.status === "final";
@@ -33,14 +38,21 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
 
   return (
     <div className="space-y-5">
-      <Link href="/matches" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-forest-700 hover:text-forest-900">
-        <ChevronLeft className="size-4" aria-hidden />All matches
-      </Link>
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/matches" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-forest-700 hover:text-forest-900">
+          <ChevronLeft className="size-4" aria-hidden />All matches
+        </Link>
+        {viewer?.isAdmin && (
+          <Link href={`/admin/matches/${match.id}`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-forest-700 hover:text-forest-900">
+            <Pencil className="size-4" aria-hidden />Edit match
+          </Link>
+        )}
+      </div>
 
       <section className="rounded-2xl bg-forest-900 px-5 py-6 text-white sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-forest-100/70">
           <span className="font-semibold uppercase tracking-[0.18em] text-gold-500">
-            {match.stage === "playoff" ? `Playoff round ${match.playoffRound}` : `Week ${match.weekNumber}`}
+            {match.stage === "playoff" ? `Playoff round ${match.playoffRound}` : `Round ${match.weekNumber}`}
           </span>
           <StatusBadge status={match.status} />
         </div>
@@ -62,7 +74,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         <p className="mt-4 text-center text-sm font-medium">{final && match.margin ? `Final: ${match.margin}` : status}</p>
         <div className="mt-3 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-forest-100/70">
           <span>{formatMatchDate(match.date, { weekday: true, year: true })}</span>
-          <span className="flex items-center gap-1"><MapPin className="size-4" aria-hidden />{match.courseName} · {nineLabel(match.nine)}</span>
+          <span className="flex items-center gap-1"><MapPin className="size-4" aria-hidden />{match.courseName} · {nineLabel(match)}</span>
           {match.teeTime && <span className="flex items-center gap-1"><Clock className="size-4" aria-hidden />{formatTeeTime(match.teeTime)}</span>}
         </div>
       </section>
@@ -115,6 +127,25 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
           {usesStrokes && <span>Strokes received: {match.teamA.name} {match.teamAStrokes}, {match.teamB.name} {match.teamBStrokes}</span>}
           {match.holes.some((h) => h.par === null) && <span>Par shows once the course scorecard is entered.</span>}
         </div>
+      </Card>
+
+      <Card>
+        <CardHeader title="Match details" />
+        <dl className="grid gap-x-6 gap-y-3 px-4 py-4 text-sm sm:grid-cols-2 sm:px-5">
+          {[
+            ["Course", match.courseName],
+            ["Holes", `${nineLabel(match)} · start on ${match.startHole}, finish on ${match.finishHole}`],
+            ["Tees", tee ? `${tee.name}${tee.courseRating !== null ? ` · rating ${tee.courseRating}` : ""}${tee.slopeRating !== null ? ` · slope ${tee.slopeRating}` : ""}` : "Not set"],
+            ["Tee time", match.teeTime ? formatTeeTime(match.teeTime) : "To be confirmed"],
+            [`${match.teamA.name} handicap`, `Combined index ${formatHandicap(combined(match.teamA.id))} · ${match.teamAStrokes} stroke${match.teamAStrokes === 1 ? "" : "s"} received`],
+            [`${match.teamB.name} handicap`, `Combined index ${formatHandicap(combined(match.teamB.id))} · ${match.teamBStrokes} stroke${match.teamBStrokes === 1 ? "" : "s"} received`],
+          ].map(([k, v]) => (
+            <div key={k}>
+              <dt className="text-xs font-medium uppercase tracking-wider text-muted">{k}</dt>
+              <dd className="mt-0.5 text-ink">{v}</dd>
+            </div>
+          ))}
+        </dl>
       </Card>
 
       {inMatch && !final && (
