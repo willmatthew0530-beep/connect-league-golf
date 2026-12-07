@@ -1,0 +1,107 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import type { LeagueSource } from "./rows";
+
+// Reads league data as the signed-in user, so row-level security applies.
+export async function supabaseSource(): Promise<LeagueSource> {
+  const db = await createClient();
+
+  async function rows<T>(query: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> {
+    const { data, error } = await query;
+    if (error) throw new Error(error.message);
+    return (data ?? []) as T[];
+  }
+
+  return {
+    kind: "supabase",
+    async viewer() {
+      const { data } = await db.auth.getUser();
+      if (!data.user) return null;
+      const { data: profile } = await db
+        .from("profiles")
+        .select("id, full_name, email, role, is_active")
+        .eq("id", data.user.id)
+        .maybeSingle();
+      if (!profile) return null;
+      const { data: player } = await db.from("players").select("id").eq("user_id", data.user.id).maybeSingle();
+      return { profile, playerId: player?.id ?? null };
+    },
+    seasons: () => rows(db.from("seasons").select("id, name, start_date, end_date, status").order("start_date", { ascending: false })),
+    players: () =>
+      rows(
+        db
+          .from("players")
+          .select("id, user_id, first_name, last_name, email, current_handicap_index, previous_handicap_index, is_active")
+          .order("last_name"),
+      ),
+    teams: (seasonId) =>
+      rows(db.from("teams").select("id, season_id, name, slug, player_1_id, player_2_id, logo_url").eq("season_id", seasonId).order("name")),
+    courses: () => rows(db.from("courses").select("id, name, facility").order("name")),
+    holes: (courseId) =>
+      rows(db.from("holes").select("course_id, hole_number, par, stroke_index").eq("course_id", courseId).order("hole_number")),
+    matches: (seasonId) =>
+      rows(
+        db
+          .from("matches")
+          .select(
+            "id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin",
+          )
+          .eq("season_id", seasonId)
+          .order("match_date")
+          .order("tee_time"),
+      ),
+    async match(id) {
+      const { data, error } = await db
+        .from("matches")
+        .select(
+          "id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin",
+        )
+        .eq("id", id)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    scorecards: (matchId) =>
+      rows(
+        db
+          .from("scorecards")
+          .select("match_id, hole_sequence, course_hole_number, team_a_gross, team_b_gross, team_a_net, team_b_net, hole_winner")
+          .eq("match_id", matchId)
+          .order("hole_sequence"),
+      ),
+    standings: (seasonId) =>
+      rows(
+        db
+          .from("standings")
+          .select("season_id, team_id, matches_played, wins, losses, ties, points, match_differential, holes_won, current_rank, current_seed")
+          .eq("season_id", seasonId),
+      ),
+    stats: ({ seasonId, playerId }) => {
+      let q = db
+        .from("player_statistics")
+        .select("player_id, season_id, rounds_played, average_score, lowest_score, birdies, pars, wins, losses, ties");
+      if (seasonId) q = q.eq("season_id", seasonId);
+      if (playerId) q = q.eq("player_id", playerId);
+      return rows(q);
+    },
+    handicaps: (playerId) =>
+      rows(
+        db
+          .from("handicaps")
+          .select("player_id, handicap_index, effective_date, source, source_reference")
+          .eq("player_id", playerId)
+          .order("effective_date", { ascending: false }),
+      ),
+    playoffs: (seasonId) =>
+      rows(db.from("playoffs").select("season_id, team_id, seed, round, match_id, advancement_status").eq("season_id", seasonId)),
+    async memberCounts() {
+      const all = await db.from("profiles").select("id", { count: "exact", head: true }).eq("is_active", true);
+      const admins = await db.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("is_active", true);
+      return { members: all.count ?? 0, admins: admins.count ?? 0 };
+    },
+    async coursesWithHoles() {
+      const data = await rows<{ course_id: string }>(db.from("holes").select("course_id"));
+      return new Set(data.map((h) => h.course_id)).size;
+    },
+  };
+}

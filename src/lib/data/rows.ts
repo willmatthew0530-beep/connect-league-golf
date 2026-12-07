@@ -1,0 +1,55 @@
+// Row shapes as stored in Supabase (snake_case), limited to the columns the
+// app reads.
+
+import type { MatchStatus, SeasonStatus } from "@/lib/league/types";
+
+export interface SeasonRow { id: string; name: string; start_date: string; end_date: string; status: SeasonStatus }
+export interface PlayerRow {
+  id: string; user_id: string | null; first_name: string; last_name: string; email: string;
+  current_handicap_index: number | null; previous_handicap_index: number | null; is_active: boolean;
+}
+export interface TeamRow { id: string; season_id: string; name: string; slug: string; player_1_id: string; player_2_id: string; logo_url: string | null }
+export interface CourseRow { id: string; name: string; facility: string }
+export interface HoleRow { course_id: string; hole_number: number; par: number; stroke_index: number }
+export interface MatchRow {
+  id: string; season_id: string; stage: "regular" | "playoff"; week_number: number; playoff_round: number | null;
+  team_a_id: string; team_b_id: string; course_id: string; nine: "front" | "back"; match_date: string; tee_time: string | null;
+  status: MatchStatus; team_a_strokes: number; team_b_strokes: number; winner_team_id: string | null;
+  team_a_holes_won: number | null; team_b_holes_won: number | null; result_margin: string | null;
+}
+export interface ScorecardRow {
+  match_id: string; hole_sequence: number; course_hole_number: number;
+  team_a_gross: number | null; team_b_gross: number | null; team_a_net: number | null; team_b_net: number | null;
+  hole_winner: "team_a" | "team_b" | "halved" | null;
+}
+export interface StandingDbRow {
+  season_id: string; team_id: string; matches_played: number; wins: number; losses: number; ties: number;
+  points: number | string; match_differential: number; holes_won: number; current_rank: number | null; current_seed: number | null;
+}
+export interface StatsRow {
+  player_id: string; season_id: string; rounds_played: number; average_score: number | string | null; lowest_score: number | null;
+  birdies: number; pars: number; wins: number; losses: number; ties: number;
+}
+export interface HandicapRow { player_id: string; handicap_index: number | string; effective_date: string; source: "golf_canada" | "commissioner" | "other"; source_reference: string | null }
+export interface PlayoffRow { season_id: string; team_id: string; seed: number; round: number; match_id: string | null; advancement_status: "pending" | "advanced" | "eliminated" | "champion" }
+export interface ProfileRow { id: string; full_name: string; email: string; role: "admin" | "player"; is_active: boolean }
+
+/** Everything the app reads, behind one interface so pages don't care where it comes from. */
+export interface LeagueSource {
+  kind: "supabase" | "sample";
+  viewer(): Promise<{ profile: ProfileRow; playerId: string | null } | null>;
+  seasons(): Promise<SeasonRow[]>;
+  players(): Promise<PlayerRow[]>;
+  teams(seasonId: string): Promise<TeamRow[]>;
+  courses(): Promise<CourseRow[]>;
+  holes(courseId: string): Promise<HoleRow[]>;
+  matches(seasonId: string): Promise<MatchRow[]>;
+  match(id: string): Promise<MatchRow | null>;
+  scorecards(matchId: string): Promise<ScorecardRow[]>;
+  standings(seasonId: string): Promise<StandingDbRow[]>;
+  stats(filter: { seasonId?: string; playerId?: string }): Promise<StatsRow[]>;
+  handicaps(playerId: string): Promise<HandicapRow[]>;
+  playoffs(seasonId: string): Promise<PlayoffRow[]>;
+  memberCounts(): Promise<{ members: number; admins: number }>;
+  coursesWithHoles(): Promise<number>;
+}

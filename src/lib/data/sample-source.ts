@@ -1,0 +1,178 @@
+import "server-only";
+import type {
+  CourseRow, HandicapRow, HoleRow, LeagueSource, MatchRow, PlayerRow, PlayoffRow, ScorecardRow, SeasonRow,
+  StandingDbRow, StatsRow, TeamRow,
+} from "./rows";
+
+// SAMPLE DATA FOR LOCAL LAYOUT PREVIEWS ONLY.
+// Enabled with LOCAL_SAMPLE_DATA=season or LOCAL_SAMPLE_DATA=empty, and never
+// on Vercel. Every page shows a banner while it is on. Names, scores and
+// course numbers here are invented and are not league or course data.
+
+export type SampleMode = "season" | "empty";
+
+export function sampleMode(): SampleMode | null {
+  if (process.env.VERCEL) return null;
+  const mode = process.env.LOCAL_SAMPLE_DATA;
+  return mode === "season" || mode === "empty" ? mode : null;
+}
+
+const id = (prefix: string, n: number) => `00000000-0000-4000-8000-${prefix}${String(n).padStart(12 - prefix.length, "0")}`;
+
+// Deterministic pseudo-random numbers so screenshots are stable.
+function rng(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    return s / 2147483648;
+  };
+}
+
+function build(mode: SampleMode) {
+  const firstNames = ["Avery", "Blake", "Casey", "Drew", "Emerson", "Finley", "Gray", "Harper", "Indy", "Jordan", "Kai", "Logan", "Morgan", "Noel", "Oakley", "Parker"];
+  const lastNames = ["Sample", "Example", "Preview", "Demo", "Mockup", "Draft", "Placeholder", "Specimen", "Trial", "Model", "Pattern", "Sketch", "Outline", "Proof", "Study", "Test"];
+  const players: PlayerRow[] = firstNames.map((f, i) => ({
+    id: id("a", i + 1),
+    user_id: null,
+    first_name: f,
+    last_name: lastNames[i],
+    email: `sample${i + 1}@example.com`,
+    current_handicap_index: null,
+    previous_handicap_index: null,
+    is_active: true,
+  }));
+
+  const season: SeasonRow = {
+    id: id("5", 1),
+    name: "2027 Season (sample)",
+    start_date: "2027-05-06",
+    end_date: "2027-09-02",
+    status: mode === "season" ? "active" : "scheduled",
+  };
+  const past: SeasonRow = { id: id("5", 2), name: "2026 Season (sample)", start_date: "2026-05-07", end_date: "2026-09-03", status: "completed" };
+  const seasons = mode === "season" ? [season, past] : [season];
+
+  const teamNames = ["Birch", "Cedar", "Elm", "Fir", "Maple", "Oak", "Pine", "Willow"];
+  const teams: TeamRow[] = teamNames.map((name, i) => ({
+    id: id("f", i + 1),
+    season_id: season.id,
+    name: `Team ${name}`,
+    slug: `team-${name.toLowerCase()}`,
+    player_1_id: players[i * 2].id,
+    player_2_id: players[i * 2 + 1].id,
+    logo_url: null,
+  }));
+  const pastTeams: TeamRow[] = mode === "season"
+    ? teamNames.map((name, i) => ({ ...teams[i], id: id("e", i + 1), season_id: past.id, slug: `team-${name.toLowerCase()}` }))
+    : [];
+
+  const courses: CourseRow[] = [
+    { id: id("c", 1), name: "Course A (sample)", facility: "Hidden Lake Golf Club" },
+    { id: id("c", 2), name: "Course B (sample)", facility: "Hidden Lake Golf Club" },
+  ];
+  const siOrder = [7, 15, 3, 11, 1, 17, 9, 5, 13, 8, 16, 4, 12, 2, 18, 10, 6, 14];
+  const pars = [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 3, 4, 5, 4, 4, 3, 4, 5];
+  const holes: HoleRow[] = courses.flatMap((c) =>
+    pars.map((par, i) => ({ course_id: c.id, hole_number: i + 1, par, stroke_index: siOrder[i] })),
+  );
+
+  // Single round robin by the circle method: 7 weeks, 4 matches a week.
+  const matches: MatchRow[] = [];
+  const scorecards: ScorecardRow[] = [];
+  const rand = rng(42);
+  const order = teams.map((t) => t.id);
+  const playedWeeks = mode === "season" ? 3 : 0;
+  for (let week = 1; week <= 7; week++) {
+    const date = new Date(Date.UTC(2027, 4, 6 + (week - 1) * 7)).toISOString().slice(0, 10);
+    for (let k = 0; k < 4; k++) {
+      const a = order[k];
+      const b = order[7 - k];
+      const course = courses[(week - 1) % 2];
+      const nine = week % 4 < 2 ? "front" : "back";
+      const mid = id("b", week * 10 + k);
+      const final = week <= playedWeeks;
+      let aWon = 0, bWon = 0;
+      const first = nine === "front" ? 1 : 10;
+      for (let h = 0; h < 9; h++) {
+        const par = pars[first + h - 1];
+        const ga = final ? par + Math.floor(rand() * 3) - 1 : null;
+        const gb = final ? par + Math.floor(rand() * 3) - 1 : null;
+        const winner = ga === null || gb === null ? null : ga < gb ? "team_a" : gb < ga ? "team_b" : "halved";
+        if (winner === "team_a") aWon++;
+        if (winner === "team_b") bWon++;
+        scorecards.push({ match_id: mid, hole_sequence: h + 1, course_hole_number: first + h, team_a_gross: ga, team_b_gross: gb, team_a_net: ga, team_b_net: gb, hole_winner: winner });
+      }
+      const diff = aWon - bWon;
+      matches.push({
+        id: mid, season_id: season.id, stage: "regular", week_number: week, playoff_round: null,
+        team_a_id: a, team_b_id: b, course_id: course.id, nine, match_date: date,
+        tee_time: `${17 + Math.floor(k / 2)}:${k % 2 === 0 ? "00" : "10"}:00`,
+        status: final ? "final" : "scheduled", team_a_strokes: 0, team_b_strokes: 0,
+        winner_team_id: final && diff !== 0 ? (diff > 0 ? a : b) : null,
+        team_a_holes_won: final ? aWon : null, team_b_holes_won: final ? bWon : null,
+        result_margin: final ? (diff === 0 ? "Halved" : `${Math.abs(diff)} up`) : null,
+      });
+    }
+    order.splice(1, 0, order.pop() as string); // rotate all but the first team
+  }
+
+  const standings: StandingDbRow[] = teams.map((t) => {
+    const mine = matches.filter((m) => m.status === "final" && (m.team_a_id === t.id || m.team_b_id === t.id));
+    let w = 0, l = 0, tie = 0, won = 0, lost = 0;
+    for (const m of mine) {
+      const isA = m.team_a_id === t.id;
+      const my = (isA ? m.team_a_holes_won : m.team_b_holes_won) ?? 0;
+      const their = (isA ? m.team_b_holes_won : m.team_a_holes_won) ?? 0;
+      won += my; lost += their;
+      if (m.winner_team_id === t.id) w++; else if (m.winner_team_id) l++; else tie++;
+    }
+    return { season_id: season.id, team_id: t.id, matches_played: mine.length, wins: w, losses: l, ties: tie, points: w * 2 + tie, match_differential: won - lost, holes_won: won, current_rank: null, current_seed: null };
+  });
+
+  const stats: StatsRow[] = mode === "season"
+    ? players.map((p, i) => {
+        const team = teams[Math.floor(i / 2)];
+        const s = standings.find((x) => x.team_id === team.id)!;
+        const teamMatches = matches.filter((m) => m.status === "final" && (m.team_a_id === team.id || m.team_b_id === team.id));
+        const totals = teamMatches.map((m) => scorecards.filter((c) => c.match_id === m.id).reduce((sum, c) => sum + ((m.team_a_id === team.id ? c.team_a_gross : c.team_b_gross) ?? 0), 0));
+        return {
+          player_id: p.id, season_id: season.id, rounds_played: totals.length,
+          average_score: totals.length ? Math.round((totals.reduce((a, b) => a + b, 0) / totals.length) * 100) / 100 : null,
+          lowest_score: totals.length ? Math.min(...totals) : null,
+          birdies: Math.floor(rand() * 5), pars: 10 + Math.floor(rand() * 8), wins: s.wins, losses: s.losses, ties: s.ties,
+        };
+      })
+    : [];
+
+  const handicaps: HandicapRow[] = [];
+  const playoffs: PlayoffRow[] = [];
+  return { players, seasons, teams: [...teams, ...pastTeams], courses, holes, matches, scorecards, standings, stats, handicaps, playoffs };
+}
+
+export function sampleSource(mode: SampleMode): LeagueSource {
+  const d = build(mode);
+  return {
+    kind: "sample",
+    async viewer() {
+      return {
+        profile: { id: "sample-viewer", full_name: "Sample Admin", email: "admin@example.com", role: "admin", is_active: true },
+        playerId: d.players[0].id,
+      };
+    },
+    seasons: async () => d.seasons,
+    players: async () => d.players,
+    teams: async (seasonId) => d.teams.filter((t) => t.season_id === seasonId),
+    courses: async () => d.courses,
+    holes: async (courseId) => d.holes.filter((h) => h.course_id === courseId),
+    matches: async (seasonId) => d.matches.filter((m) => m.season_id === seasonId),
+    match: async (matchId) => d.matches.find((m) => m.id === matchId) ?? null,
+    scorecards: async (matchId) => d.scorecards.filter((s) => s.match_id === matchId),
+    standings: async (seasonId) => d.standings.filter((s) => s.season_id === seasonId),
+    stats: async ({ seasonId, playerId }) =>
+      d.stats.filter((s) => (!seasonId || s.season_id === seasonId) && (!playerId || s.player_id === playerId)),
+    handicaps: async (playerId) => d.handicaps.filter((h) => h.player_id === playerId),
+    playoffs: async (seasonId) => d.playoffs.filter((p) => p.season_id === seasonId),
+    memberCounts: async () => ({ members: 1, admins: 1 }),
+    coursesWithHoles: async () => d.courses.length,
+  };
+}

@@ -2,11 +2,18 @@
 
 /* Connect League Golf design tokens */
 @theme {
+  --color-forest-950: #071d15;
   --color-forest-900: #0b2a1f;
+  --color-forest-800: #10372a;
   --color-forest-700: #14432f;
+  --color-forest-600: #1d5a41;
   --color-forest-100: #e3ece6;
-  --color-paper: #f7f5ef;
+  --color-forest-50: #f1f6f2;
+  --color-surface: #f4f5f2;   /* page background: light grey */
+  --color-line: #e2e5e0;      /* borders and rules */
+  --color-gold-600: #9c7c3a;
   --color-gold-500: #b8964e;
+  --color-gold-100: #f5edda;
   --color-ink: #17201b;
   --color-muted: #5e6b63;
   --color-win: #1f7a4d;
@@ -16,8 +23,12 @@
   --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
 }
 
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
-  background: var(--color-paper);
+  background: var(--color-surface);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
@@ -25,4 +36,12 @@ body {
 /* Scores and standings line up in columns. */
 .tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Room for the phone tab bar and the iPhone home indicator. */
+.pb-tabbar {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
 }
