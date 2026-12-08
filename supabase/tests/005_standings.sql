@@ -39,7 +39,7 @@ grant execute on all functions in schema tests to anon, authenticated;
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'admin@example.com'),
   ('00000000-0000-0000-0000-000000000011', 'p1@example.com');
-update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-000000000001';
+update public.profiles set role = 'admin', is_active = true where id = '00000000-0000-0000-0000-000000000001';
 insert into public.players (id, first_name, last_name, email) values
   ('00000000-0000-0000-0000-0000000001a1', 'Pat', 'One', 'p1@example.com');
 insert into public.courses (id, name) values ('00000000-0000-0000-0000-0000000000c1', 'Course One');

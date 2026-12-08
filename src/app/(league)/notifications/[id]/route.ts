@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { safeRedirect } from "@/lib/safe-redirect";
 import { createClient } from "@/lib/supabase/server";
 
 // Opening a notification marks it read, then goes to what it is about.
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/notification
     if (user.user) {
       const { data } = await db.from("notifications").select("link").eq("id", n).eq("profile_id", user.user.id).maybeSingle();
       await db.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", n).eq("profile_id", user.user.id).is("read_at", null);
-      if (data?.link && data.link.startsWith("/") && !data.link.startsWith("//")) link = data.link;
+      link = safeRedirect(data?.link, link);
     }
   }
   return NextResponse.redirect(new URL(link, request.url));

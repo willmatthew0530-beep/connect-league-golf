@@ -38,7 +38,7 @@ function LeaderboardCard({ board, names, focus }: { board: Leaderboard; names: R
     <li key={e.playerId} className={`flex items-center justify-between gap-3 px-4 py-2 text-sm sm:px-5 ${focus.includes(e.playerId) ? "bg-gold-100" : ""}`}>
       <span className="flex min-w-0 items-center gap-2.5">
         <span className={`tabular inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${e.rank === 1 ? "bg-gold-500 text-forest-950" : "text-muted"}`}>{e.rank}</span>
-        <Link href={`/players/${e.playerId}`} className="truncate font-medium text-ink hover:text-forest-700">{names[e.playerId] ?? "Player"}</Link>
+        <Link href={`/players/${e.playerId}`} className="truncate py-2.5 font-medium text-ink hover:text-forest-700">{names[e.playerId] ?? "Player"}</Link>
       </span>
       <span className="flex shrink-0 items-baseline gap-2">
         {boardCount(board, e.count) && <span className="text-xs text-muted">{boardCount(board, e.count)}</span>}
@@ -113,7 +113,7 @@ function FocusCard({ focus, series, period }: { focus: NonNullable<StatisticsVie
           )}
           {focus.players.map((p) => (
             <div key={p.playerId} className="rounded-lg border border-line p-3">
-              <Link href={`/players/${p.playerId}`} className="font-medium text-ink hover:text-forest-700">{p.name}</Link>
+              <Link href={`/players/${p.playerId}`} className="py-2.5 font-medium text-ink hover:text-forest-700">{p.name}</Link>
               {!focus.team && (
                 <>
                   <p className="mt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Team scramble results</p>

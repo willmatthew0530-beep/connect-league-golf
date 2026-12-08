@@ -58,7 +58,7 @@ function TeamRow({
           type="button"
           onClick={() => onFocus(highlight === team.id ? null : team.id)}
           aria-pressed={lit}
-          className={`min-w-0 flex-1 truncate text-left text-sm ${e.won ? "font-semibold text-forest-900" : e.lost ? "text-muted line-through decoration-muted/40" : "font-medium text-ink"}`}
+          className={`-my-2.5 min-w-0 flex-1 truncate py-2.5 text-left text-sm ${e.won ? "font-semibold text-forest-900" : e.lost ? "text-muted line-through decoration-muted/40" : "font-medium text-ink"}`}
           title={`${team.name}: ${team.players} · regular season ${team.record}`}
         >
           {team.name}
@@ -145,7 +145,7 @@ export function Bracket({ data }: { data: BracketData }) {
               type="button"
               aria-selected={round === r.round}
               onClick={() => setRound(r.round)}
-              className={`min-h-10 rounded-md text-sm font-medium ${round === r.round ? "bg-forest-900 text-white" : "text-muted"}`}
+              className={`min-h-11 rounded-md text-sm font-medium ${round === r.round ? "bg-forest-900 text-white" : "text-muted"}`}
             >
               {r.name}
             </button>

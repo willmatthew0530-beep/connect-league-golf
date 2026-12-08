@@ -36,6 +36,10 @@ In **Authentication > Sign In / Providers**:
 - Turn **off** "Allow new users to sign up".
 - Leave the **Email** provider enabled.
 
+The database backs this up: even if sign-ups are left on by mistake, an
+account whose email does not match a player on the roster starts turned off
+and can read nothing.
+
 In **Authentication > URL Configuration**, once the app is on Vercel:
 
 - **Site URL**: the production URL, e.g. `https://connect-league-golf.vercel.app`
@@ -60,10 +64,12 @@ SMTP under **Authentication > Emails > SMTP Settings**, or send them in batches.
 2. In **SQL Editor**, run (with your email):
 
    ```sql
-   update public.profiles set role = 'admin' where lower(email) = lower('you@example.com');
+   update public.profiles set role = 'admin', is_active = true where lower(email) = lower('you@example.com');
    ```
 
-After that, admins promote others from inside the app (`set_user_role`), and
+New accounts start turned off unless their email matches a player the
+commissioner added (that is, they were invited), so the first admin has to be
+switched on here. After that, admins promote others from inside the app (`set_user_role`), and
 the database refuses to remove the last admin.
 
 ## 4. Keys and environment variables
@@ -101,7 +107,7 @@ security allows.
 Either:
 
 - Open `/status` on the running app (local or Vercel). It should say
-  **Connected to Supabase**, schema version `20261208050000`, 30 tables.
+  **Connected to Supabase**, schema version `20261208060000`, 30 tables.
 - Or run `select public.app_health();` in the SQL Editor.
 
 ## What the database contains

@@ -69,7 +69,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-000000000013', 'p3@example.com',    '{}'),
   ('00000000-0000-0000-0000-000000000099', 'outsider@example.com', '{}');
 
-update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-000000000001';
+update public.profiles set role = 'admin', is_active = true where id = '00000000-0000-0000-0000-000000000001';
 
 select tests.ok(
   (select count(*) from public.profiles) = 4,
@@ -184,7 +184,7 @@ select tests.fails($$insert into public.seasons (name, start_date, end_date) val
 select tests.ok(
   tests.affected($$update public.players set first_name = 'Hacked'$$) = 0,
   'a player cannot edit players');
-select tests.fails($$update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-000000000011'$$,
+select tests.fails($$update public.profiles set role = 'admin', is_active = true where id = '00000000-0000-0000-0000-000000000011'$$,
   'permission denied', 'a player cannot make themselves an admin');
 select tests.fails($$select public.set_user_role('00000000-0000-0000-0000-000000000011', 'admin')$$,
   'only an admin', 'a player cannot call the role function');

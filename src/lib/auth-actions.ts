@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { safeRedirect } from "@/lib/safe-redirect";
 import { createClient } from "@/lib/supabase/server";
 
 const signInSchema = z.object({
@@ -15,10 +16,6 @@ export interface SignInState {
   email?: string;
 }
 
-/** Only allow redirects back into this site. */
-function safeNext(next: string | undefined): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
-}
 
 export async function signIn(_prev: SignInState, formData: FormData): Promise<SignInState> {
   const parsed = signInSchema.safeParse(Object.fromEntries(formData));
@@ -35,7 +32,7 @@ export async function signIn(_prev: SignInState, formData: FormData): Promise<Si
   if (error) {
     return { error: "That email and password don't match an account.", email };
   }
-  redirect(safeNext(parsed.data.next));
+  redirect(safeRedirect(parsed.data.next));
 }
 
 export async function signOut() {

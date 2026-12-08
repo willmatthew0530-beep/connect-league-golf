@@ -40,7 +40,7 @@ grant execute on all functions in schema tests to anon, authenticated;
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'admin@example.com'),
   ('00000000-0000-0000-0000-000000000021', 'player1@example.com');
-update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-000000000001';
+update public.profiles set role = 'admin', is_active = true where id = '00000000-0000-0000-0000-000000000001';
 
 insert into public.players (id, first_name, last_name, email)
 select ('00000000-0000-0000-0000-0000000001' || lpad(g::text, 2, '0'))::uuid, 'Player', g::text, 'player' || g || '@example.com'

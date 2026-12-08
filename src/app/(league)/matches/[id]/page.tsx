@@ -56,6 +56,10 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
     }
   };
 
+  // On a phone, someone keeping score wants the hole in view straight away,
+  // so the header drops the logos and player names until the match is final.
+  const scoring = Boolean(viewer?.isAdmin || onA || onB) && (match.status === "scheduled" || match.status === "in_progress" || match.status === "submitted");
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
@@ -69,14 +73,14 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         )}
       </div>
 
-      <section className="rounded-2xl bg-forest-900 px-5 py-6 text-white sm:px-8">
+      <section className={`rounded-2xl bg-forest-900 px-5 text-white sm:px-8 sm:py-6 ${scoring ? "py-4" : "py-6"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-forest-100/70">
           <span className="font-semibold uppercase tracking-[0.18em] text-gold-500">
             {roundLabel(match)}
           </span>
           <StatusBadge status={match.status} />
         </div>
-        <div className="mt-5 grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
+        <div className={`grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center sm:mt-5 ${scoring ? "mt-3" : "mt-5"}`}>
           {[{ t: match.teamA, full: teamA, holes: holesA }, null, { t: match.teamB, full: teamB, holes: holesB }].map((side) =>
             side === null ? (
               <div key="vs" className="tabular font-display text-3xl text-gold-500 sm:text-4xl">
@@ -84,9 +88,9 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
               </div>
             ) : (
               <div key={side.t.id} className="flex flex-col items-center gap-2">
-                <TeamMark name={side.t.name} size="lg" />
+                <span className={scoring ? "hidden sm:contents" : "contents"}><TeamMark name={side.t.name} size="lg" /></span>
                 <span className={`font-display text-lg sm:text-xl ${final && match.winnerTeamId === side.t.id ? "text-gold-500" : ""}`}>{side.t.name}</span>
-                {side.full && <span className="text-xs text-forest-100/60">{teamPlayersLabel(side.full)}</span>}
+                {side.full && <span className={`text-xs text-forest-100/60 ${scoring ? "hidden sm:inline" : ""}`}>{teamPlayersLabel(side.full)}</span>}
               </div>
             ),
           )}

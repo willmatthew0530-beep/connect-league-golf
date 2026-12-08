@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { safeRedirect } from "@/lib/safe-redirect";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { EmailOtpType } from "@supabase/supabase-js";
@@ -9,7 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 const OTP_TYPES = new Set(["invite", "magiclink", "recovery", "signup", "email", "email_change"]);
 
 function safeNext(next: string | undefined) {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/account/password";
+  return safeRedirect(next, "/account/password");
 }
 
 /**

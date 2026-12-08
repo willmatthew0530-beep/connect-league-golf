@@ -68,7 +68,7 @@ export default async function StandingsPage() {
                   </div>
                   <ul className="mt-3 space-y-1 text-sm">
                     {row.team.players.map((p) => (
-                      <li key={p.id}><Link href={`/players/${p.id}`} className="text-ink hover:text-forest-700">{playerName(p)}</Link></li>
+                      <li key={p.id}><Link href={`/players/${p.id}`} className="py-2.5 text-ink hover:text-forest-700">{playerName(p)}</Link></li>
                     ))}
                   </ul>
                   <div className="mt-3 flex items-center gap-1" aria-label="Last three results">
@@ -80,7 +80,7 @@ export default async function StandingsPage() {
                       );
                     })}
                   </div>
-                  <Link href={`/matches?team=${row.team.slug}`} className="mt-3 inline-block text-xs font-medium text-forest-700 hover:text-forest-900">Team schedule →</Link>
+                  <Link href={`/matches?team=${row.team.slug}`} className="mt-1 inline-flex min-h-11 items-center text-xs font-medium text-forest-700 hover:text-forest-900">Team schedule →</Link>
                 </Card>
               );
             })}

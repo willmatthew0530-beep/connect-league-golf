@@ -44,11 +44,11 @@ export default async function SettingsPage() {
                           <span className="block text-sm font-medium text-ink">{KIND_INFO[k.kind].label}</span>
                           <span className="block text-xs text-muted">{k.description}</span>
                         </span>
-                        <label className="flex w-12 justify-center"><span className="sr-only">{k.label} in the app</span>
-                          <input type="checkbox" name={`in_app:${k.kind}`} defaultChecked={p?.inApp} className="size-5 accent-forest-700" />
+                        <label className="flex size-12 cursor-pointer items-center justify-center"><span className="sr-only">{k.label} in the app</span>
+                          <input type="checkbox" name={`in_app:${k.kind}`} defaultChecked={p?.inApp} className="size-6 accent-forest-700" />
                         </label>
-                        <label className="flex w-12 justify-center"><span className="sr-only">{k.label} by email</span>
-                          <input type="checkbox" name={`email:${k.kind}`} defaultChecked={p?.email} className="size-5 accent-forest-700" />
+                        <label className="flex size-12 cursor-pointer items-center justify-center"><span className="sr-only">{k.label} by email</span>
+                          <input type="checkbox" name={`email:${k.kind}`} defaultChecked={p?.email} className="size-6 accent-forest-700" />
                         </label>
                       </li>
                     );

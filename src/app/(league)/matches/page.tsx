@@ -69,7 +69,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
           <div className="inline-flex rounded-lg border border-line bg-white p-1" aria-label="Layout">
             {[{ key: "list", label: "Schedule", Icon: List }, { key: "calendar", label: "Calendar", Icon: CalendarDays }].map(({ key, label, Icon }) => (
               <Link key={key} href={href({ layout: key })} aria-current={layout === key ? "page" : undefined}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ${layout === key ? "bg-forest-900 text-white" : "text-muted hover:text-ink"}`}>
+                className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ${layout === key ? "bg-forest-900 text-white" : "text-muted hover:text-ink"}`}>
                 <Icon className="size-4" aria-hidden />{label}
               </Link>
             ))}
@@ -81,7 +81,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
         <div className="inline-flex rounded-lg border border-line bg-white p-1" role="tablist" aria-label="Filter matches">
           {VIEWS.map((v) => (
             <Link key={v.key} href={href({ view: v.key })} role="tab" aria-selected={view === v.key}
-              className={`min-h-9 rounded-md px-3 py-1.5 text-sm font-medium ${view === v.key ? "bg-forest-900 text-white" : "text-muted hover:text-ink"}`}>
+              className={`min-h-11 rounded-md px-3 py-1.5 text-sm font-medium ${view === v.key ? "bg-forest-900 text-white" : "text-muted hover:text-ink"}`}>
               {v.label}
             </Link>
           ))}

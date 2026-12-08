@@ -28,7 +28,7 @@ export function CardHeader({ title, href, linkLabel, icon }: { title: string; hr
         {title}
       </h2>
       {href && (
-        <Link href={href} className="flex items-center gap-0.5 text-sm font-medium text-forest-700 hover:text-forest-900">
+        <Link href={href} className="-my-3 -mr-2 flex min-h-11 items-center gap-0.5 px-2 text-sm font-medium text-forest-700 hover:text-forest-900">
           {linkLabel ?? "View all"}
           <ChevronRight className="size-4" aria-hidden />
         </Link>

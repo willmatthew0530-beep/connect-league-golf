@@ -44,7 +44,7 @@ insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000013', 'b1@example.com'),
   ('00000000-0000-0000-0000-000000000014', 'b2@example.com'),
   ('00000000-0000-0000-0000-000000000015', 'outsider@example.com');
-update public.profiles set role = 'admin' where id = '00000000-0000-0000-0000-000000000001';
+update public.profiles set role = 'admin', is_active = true where id = '00000000-0000-0000-0000-000000000001';
 
 insert into public.players (id, first_name, last_name, email) values
   ('00000000-0000-0000-0000-0000000001a1', 'Al', 'One', 'a1@example.com'),

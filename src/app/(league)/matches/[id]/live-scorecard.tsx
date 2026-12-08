@@ -51,16 +51,16 @@ function Stepper({ value, par, disabled, onChange, label }: { value: number | nu
   return (
     <div className="flex items-center gap-1.5" role="group" aria-label={label}>
       <button type="button" disabled={disabled || value === 1} onClick={() => onChange(value === null ? start : Math.max(1, value - 1))}
-        className="flex size-11 items-center justify-center rounded-full border border-line bg-white text-forest-900 active:bg-forest-50 disabled:opacity-40" aria-label={`${label}: one less`}>
-        <Minus className="size-4" aria-hidden />
+        className="flex size-12 items-center justify-center rounded-full border border-line bg-white text-forest-900 active:bg-forest-50 disabled:opacity-40" aria-label={`${label}: one less`}>
+        <Minus className="size-5" aria-hidden />
       </button>
       <span className="tabular w-9 text-center text-2xl font-semibold text-forest-900" aria-live="polite">{value ?? "–"}</span>
       <button type="button" disabled={disabled || value === 15} onClick={() => onChange(value === null ? start : Math.min(15, value + 1))}
-        className="flex size-11 items-center justify-center rounded-full border border-line bg-white text-forest-900 active:bg-forest-50 disabled:opacity-40" aria-label={`${label}: one more`}>
-        <Plus className="size-4" aria-hidden />
+        className="flex size-12 items-center justify-center rounded-full border border-line bg-white text-forest-900 active:bg-forest-50 disabled:opacity-40" aria-label={`${label}: one more`}>
+        <Plus className="size-5" aria-hidden />
       </button>
       {value !== null && (
-        <button type="button" disabled={disabled} onClick={() => onChange(null)} className="flex size-8 items-center justify-center rounded-full text-muted hover:text-loss" aria-label={`${label}: clear`}>
+        <button type="button" disabled={disabled} onClick={() => onChange(null)} className="flex size-10 items-center justify-center rounded-full text-muted hover:text-loss" aria-label={`${label}: clear`}>
           <X className="size-4" aria-hidden />
         </button>
       )}

@@ -45,3 +45,12 @@ body {
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* Names in tables are links; give them a taller tap area on phones without
+   changing the row height (padding grows the target, the negative margin
+   cancels it out for block links). */
+td a,
+th a {
+  padding-block: 0.625rem;
+  margin-block: -0.625rem;
+}
