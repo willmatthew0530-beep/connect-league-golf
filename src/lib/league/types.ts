@@ -66,6 +66,51 @@ export interface MatchDetail extends MatchSummary {
   teamAStrokes: number;
   teamBStrokes: number;
   holes: ScorecardHole[];
+  /** Strokes each team receives on each hole (same order as holes). */
+  strokesA: number[];
+  strokesB: number[];
+  teamAConfirmedAt: string | null;
+  teamBConfirmedAt: string | null;
+  handicapSnapshot: MatchHandicapSnapshot | null;
+}
+
+export interface MatchHandicapSnapshot {
+  calculatedAt: string;
+  tee: { id: string; name: string; nine: "front" | "back"; courseRating: number; slopeRating: number; par: number; source: string | null };
+  allowances: { low: number; high: number };
+  strokesMethod: "difference" | "full";
+  maxStrokes: number | null;
+  teams: {
+    side: "team_a" | "team_b";
+    teamId: string;
+    teamHandicap: number;
+    unrounded: number;
+    players: { playerId: string; name: string; index: number; indexDate: string; courseHandicap: number; courseHandicapRounded: number; allowance: number; contribution: number }[];
+  }[];
+  strokes: { a: number; b: number };
+}
+
+export interface MatchEvent {
+  id: number;
+  kind: string;
+  side: "team_a" | "team_b" | null;
+  reason: string | null;
+  details: Record<string, unknown> | null;
+  actorName: string | null;
+  at: string;
+}
+
+export interface HandicapScore {
+  id: string;
+  playedOn: string;
+  courseName: string;
+  teeName: string | null;
+  adjustedGross: number;
+  courseRating: number;
+  slopeRating: number;
+  pcc: number;
+  differential: number;
+  source: string;
 }
 
 export interface StandingRow {
@@ -187,7 +232,11 @@ export interface AdminSeason {
 }
 
 export interface CourseHole { number: number; par: number; strokeIndex: number; yardage: number | null }
-export interface CourseTee { id: string; courseId: string; name: string; courseRating: number | null; slopeRating: number | null; dataSource: string | null; verifiedAt: string | null }
+export interface CourseTee {
+  id: string; courseId: string; name: string; courseRating: number | null; slopeRating: number | null; dataSource: string | null; verifiedAt: string | null;
+  front: { courseRating: number; slopeRating: number } | null;
+  back: { courseRating: number; slopeRating: number } | null;
+}
 
 export interface CourseInfo {
   id: string;

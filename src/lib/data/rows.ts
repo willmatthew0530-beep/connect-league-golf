@@ -3,7 +3,7 @@
 
 import type { MatchStatus, SeasonStatus } from "@/lib/league/types";
 
-export interface SeasonRow { id: string; name: string; start_date: string; end_date: string; status: SeasonStatus }
+export interface SeasonRow { id: string; name: string; start_date: string; end_date: string; status: SeasonStatus; config?: unknown }
 export interface PlayerRow {
   id: string; user_id: string | null; first_name: string; last_name: string; email: string;
   current_handicap_index: number | null; previous_handicap_index: number | null; is_active: boolean;
@@ -11,13 +11,15 @@ export interface PlayerRow {
 }
 export interface TeamRow { id: string; season_id: string; name: string; slug: string; player_1_id: string; player_2_id: string; logo_url: string | null }
 export interface CourseRow { id: string; name: string; facility: string; city: string; is_active: boolean; data_source: string | null; notes: string | null }
-export interface TeeRow { id: string; course_id: string; name: string; course_rating: number | string | null; slope_rating: number | null; data_source: string | null; verified_at: string | null }
+export interface TeeRow { id: string; course_id: string; name: string; course_rating: number | string | null; slope_rating: number | null; data_source: string | null; verified_at: string | null;
+  front_course_rating: number | string | null; front_slope_rating: number | null; back_course_rating: number | string | null; back_slope_rating: number | null }
 export interface HoleRow { course_id: string; hole_number: number; par: number; stroke_index: number; yardage: number | null }
 export interface MatchRow {
   id: string; season_id: string; stage: "regular" | "playoff"; week_number: number; playoff_round: number | null;
   team_a_id: string; team_b_id: string; course_id: string; nine: "front" | "back" | null; start_hole: number; tee_id: string | null; match_date: string; tee_time: string | null;
   status: MatchStatus; team_a_strokes: number; team_b_strokes: number; winner_team_id: string | null;
   team_a_holes_won: number | null; team_b_holes_won: number | null; result_margin: string | null;
+  team_a_confirmed_at?: string | null; team_b_confirmed_at?: string | null; handicap_snapshot?: unknown;
 }
 export interface ScorecardRow {
   match_id: string; hole_sequence: number; course_hole_number: number;
@@ -32,6 +34,11 @@ export interface StatsRow {
   player_id: string; season_id: string; rounds_played: number; average_score: number | string | null; lowest_score: number | null;
   birdies: number; pars: number; wins: number; losses: number; ties: number;
 }
+export interface HandicapScoreRow {
+  id: string; player_id: string; played_on: string; course_name: string; tee_name: string | null; adjusted_gross_score: number;
+  course_rating: number | string; slope_rating: number; pcc: number; score_differential: number | string; source: string;
+}
+export interface MatchEventRow { id: number; match_id: string; kind: string; side: "team_a" | "team_b" | null; reason: string | null; details: Record<string, unknown> | null; actor_id: string | null; created_at: string }
 export interface HandicapRow { player_id: string; handicap_index: number | string; effective_date: string; source: "golf_canada" | "commissioner" | "other"; source_reference: string | null }
 export interface PlayoffRow { season_id: string; team_id: string; seed: number; round: number; match_id: string | null; advancement_status: "pending" | "advanced" | "eliminated" | "champion" }
 export interface ProfileRow { id: string; full_name: string; email: string; role: "admin" | "player"; is_active: boolean }
@@ -52,6 +59,9 @@ export interface LeagueSource {
   standings(seasonId: string): Promise<StandingDbRow[]>;
   stats(filter: { seasonId?: string; playerId?: string }): Promise<StatsRow[]>;
   handicaps(playerId: string): Promise<HandicapRow[]>;
+  allHandicaps(): Promise<HandicapRow[]>;
+  handicapScores(playerId: string): Promise<HandicapScoreRow[]>;
+  matchEvents(matchId: string): Promise<MatchEventRow[]>;
   playoffs(seasonId: string): Promise<PlayoffRow[]>;
   memberCounts(): Promise<{ members: number; admins: number }>;
   allTeams(): Promise<TeamRow[]>;

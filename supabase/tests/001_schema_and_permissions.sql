@@ -272,7 +272,7 @@ select tests.ok(
 select tests.fails($$insert into public.handicaps (player_id, handicap_index, effective_date, source)
   values ('00000000-0000-0000-0000-0000000000a1', 60, '2027-06-01', 'commissioner')$$,
   'check', 'handicap indexes outside the World Handicap System range are rejected');
-select tests.fails($$delete from public.handicaps$$, 'permission denied', 'handicap history cannot be deleted');
+select tests.ok(tests.affected($$delete from public.handicaps$$) = 0, 'official handicap history cannot be deleted');
 select tests.ok(
   (select recorded_by = '00000000-0000-0000-0000-000000000001' from public.handicaps limit 1),
   'each handicap entry records who added it');

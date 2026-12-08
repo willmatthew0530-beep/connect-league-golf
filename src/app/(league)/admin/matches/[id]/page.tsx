@@ -6,8 +6,9 @@ import { BackLink } from "@/components/admin-nav";
 import { nineLabel } from "@/components/league";
 import { MatchFields } from "@/components/match-fields";
 import { Card, CardHeader, formatHandicap, PageHeader, StatusBadge } from "@/components/ui";
+import { calculateMatchStrokes } from "@/lib/admin/handicap-actions";
 import { cancelMatch, deleteMatch, postponeMatch, rescheduleMatch, updateMatch } from "@/lib/admin/schedule-actions";
-import { getAdminSchedule, getMatchDetail, getPlayers } from "@/lib/data/league";
+import { getAdminSchedule, getMatchDetail, getPlayers, getSeasonRules } from "@/lib/data/league";
 import { formatMatchDate, formatTeeTime } from "@/lib/league/dashboard";
 
 export const metadata = { title: "Edit match" };
@@ -16,7 +17,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/match
   const { id } = await params;
   const match = await getMatchDetail(id);
   if (!match) notFound();
-  const [schedule, players] = await Promise.all([getAdminSchedule(match.seasonId), getPlayers()]);
+  const [schedule, players, rules] = await Promise.all([getAdminSchedule(match.seasonId), getPlayers(), getSeasonRules(match.seasonId)]);
   if (!schedule) notFound();
   const { season, teams, courses } = schedule;
   const hasScores = match.holes.some((h) => h.teamAGross !== null || h.teamBGross !== null);
@@ -87,7 +88,19 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/match
                   <p className="flex justify-between"><span>Strokes received</span><span className="tabular font-medium text-ink">{i === 0 ? match.teamAStrokes : match.teamBStrokes}</span></p>
                 </div>
               ))}
-              <p className="text-xs text-muted sm:col-span-2">Strokes are set by the commissioner under the season&apos;s rules and are applied to the hardest holes of the nine being played, by stroke index.</p>
+              <div className="space-y-2 text-xs text-muted sm:col-span-2">
+                <p>
+                  {rules.handicap.mode === "calculated"
+                    ? `Strokes come from each team's scramble handicap (${rules.handicap.lowAllowance}% low / ${rules.handicap.highAllowance}% high) and go on the hardest holes of the nine being played, by stroke index.`
+                    : rules.handicap.mode === "manual"
+                      ? "This season's strokes are entered by the commissioner in the form above."
+                      : "This season is played gross (no strokes). Change it in the season's handicap settings."}
+                </p>
+                {match.handicapSnapshot && <p>Last calculated {new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(match.handicapSnapshot.calculatedAt))}. <Link href={`/matches/${match.id}`} className="font-medium text-forest-700 hover:underline">See the working</Link></p>}
+                {rules.handicap.mode === "calculated" && !final && (
+                  <ActionForm action={calculateMatchStrokes} hidden={hidden} submitLabel="Calculate strokes now" variant="gold" pendingLabel="Calculating…" />
+                )}
+              </div>
             </div>
           </Card>
         </div>

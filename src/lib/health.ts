@@ -10,7 +10,7 @@ export const healthSchema = z.object({
 
 export type Health = z.infer<typeof healthSchema>;
 
-export const EXPECTED_SCHEMA_VERSION = "20261208000000";
+export const EXPECTED_SCHEMA_VERSION = "20261208010000";
 
 export type HealthResult =
   | { status: "connected"; health: Health; upToDate: boolean }

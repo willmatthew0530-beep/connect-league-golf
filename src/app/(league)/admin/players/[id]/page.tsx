@@ -1,18 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Camera, LineChart, Mail, Power, Trash2, UserRound } from "lucide-react";
+import { Calculator, Camera, LineChart, Mail, Power, Trash2, UserRound } from "lucide-react";
 import { ActionForm, Field, SelectField } from "@/components/admin-forms";
 import { AccountBadge, BackLink, Notice } from "@/components/admin-nav";
 import { Avatar, Card, CardHeader, formatHandicap, PageHeader } from "@/components/ui";
 import {
   addHandicap, deletePlayer, invitePlayer, removePhoto, setPlayerActive, updatePlayer, uploadPhoto,
 } from "@/lib/admin/actions";
-import { getAdminPlayer } from "@/lib/data/league";
+import { addHandicapScore, deleteHandicapScore } from "@/lib/admin/handicap-actions";
+import { getAdminPlayer, getCurrentSeason, getHandicapScores, getSeasonRules } from "@/lib/data/league";
+import { calculateIndexHistory } from "@/lib/league/handicap";
 import { formatMatchDate } from "@/lib/league/dashboard";
 
 export const metadata = { title: "Edit player" };
 
-const SOURCE: Record<string, string> = { golf_canada: "Golf Canada", commissioner: "Commissioner", other: "Other" };
+const SOURCE: Record<string, string> = { golf_canada: "Golf Canada", commissioner: "Commissioner", other: "Other", calculated: "Calculated (WHS method, unofficial)" };
 
 function todayInToronto() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
@@ -23,6 +25,16 @@ export default async function AdminPlayerPage({ params, searchParams }: PageProp
   const p = await getAdminPlayer(id);
   if (!p) notFound();
   const hidden = { id: p.id };
+  const [scores, season] = await Promise.all([getHandicapScores(p.id), getCurrentSeason()]);
+  const rules = season ? await getSeasonRules(season.id) : null;
+  const calculatedMode = rules?.handicap.indexSource === "calculated";
+  const revisions = calculateIndexHistory(scores.map((s) => ({ id: s.id, date: s.playedOn, differential: s.differential })));
+  const latest = revisions[revisions.length - 1] ?? null;
+  const usedIds = new Set<string>();
+  if (latest) {
+    const recent = [...scores].sort((a, b) => b.playedOn.localeCompare(a.playedOn) || b.id.localeCompare(a.id)).slice(0, 20);
+    recent.sort((a, b) => a.differential - b.differential).slice(0, latest.used).forEach((s) => usedIds.add(s.id));
+  }
 
   return (
     <>
@@ -112,6 +124,72 @@ export default async function AdminPlayerPage({ params, searchParams }: PageProp
                 ))}
               </ul>
             )}
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader title="Scores for a calculated index" icon={<Calculator className="size-4" />} />
+          <div className="space-y-4 px-4 py-4 text-sm sm:px-5">
+            <p className="text-muted">
+              {calculatedMode
+                ? "The league calculates indexes in this app. Enter this player's individual 18-hole rounds (not league scrambles, which don't count for handicaps). The index follows WHS Rule 5 and is unofficial."
+                : "The league uses entered official indexes, so these scores don't change the handicap above. You can still keep them here; switching the season to calculated indexes uses them."}
+            </p>
+            {latest && (
+              <p className="rounded-lg bg-surface px-3 py-2">
+                Calculated index: <span className="tabular font-semibold text-forest-900">{formatHandicap(latest.index)}</span>
+                <span className="text-muted"> · average of the lowest {latest.used} of {latest.scoresInRecord}{latest.capped ? ` · ${latest.capped} cap applied (low index ${formatHandicap(latest.lowIndex)})` : ""}</span>
+              </p>
+            )}
+            {scores.length > 0 && (
+              <div className="overflow-x-auto rounded-lg border border-line">
+                <table className="w-full min-w-[34rem] text-sm">
+                  <thead className="bg-surface text-xs text-muted">
+                    <tr>
+                      <th scope="col" className="px-3 py-2 text-left font-medium">Date</th>
+                      <th scope="col" className="px-3 py-2 text-left font-medium">Course</th>
+                      <th scope="col" className="px-2 py-2 text-right font-medium">Adj. gross</th>
+                      <th scope="col" className="px-2 py-2 text-right font-medium">CR / Slope</th>
+                      <th scope="col" className="px-2 py-2 text-right font-medium">Differential</th>
+                      <th scope="col" className="px-3 py-2"><span className="sr-only">Remove</span></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {scores.map((s) => (
+                      <tr key={s.id} className={usedIds.has(s.id) ? "bg-forest-50/60" : ""}>
+                        <td className="px-3 py-2">{formatMatchDate(s.playedOn, { year: true })}</td>
+                        <td className="px-3 py-2">{s.courseName}{s.teeName ? ` · ${s.teeName}` : ""}<span className="block text-xs text-muted">{s.source}</span></td>
+                        <td className="tabular px-2 py-2 text-right">{s.adjustedGross}</td>
+                        <td className="tabular px-2 py-2 text-right">{s.courseRating} / {s.slopeRating}{s.pcc ? ` · PCC ${s.pcc}` : ""}</td>
+                        <td className="tabular px-2 py-2 text-right font-medium">{s.differential.toFixed(1)}{usedIds.has(s.id) && <span className="ml-1 text-xs text-win">used</span>}</td>
+                        <td className="px-3 py-1 text-right">
+                          <ActionForm action={deleteHandicapScore} hidden={{ id: s.id, player_id: p.id }} submitLabel="Remove" variant="secondary" confirm="Remove this score?" />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <details className="rounded-lg border border-line">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center px-3 font-medium text-forest-700">Add a score</summary>
+              <div className="border-t border-line px-3 py-4">
+                <ActionForm action={addHandicapScore} hidden={{ player_id: p.id }} submitLabel="Add score" resetOnSuccess>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Field label="Date played" name="played_on" type="date" required />
+                    <Field label="Course" name="course_name" required />
+                    <Field label="Tees (optional)" name="tee_name" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <Field label="Adjusted gross score" name="adjusted_gross_score" type="number" required hint="After net double bogey." />
+                    <Field label="Course Rating" name="course_rating" inputMode="decimal" required />
+                    <Field label="Slope Rating" name="slope_rating" type="number" required />
+                    <Field label="PCC" name="pcc" type="number" defaultValue="0" hint="Playing conditions, −1 to +3." />
+                  </div>
+                  <Field label="Source" name="source" required placeholder="e.g. Golf Canada score history" />
+                </ActionForm>
+              </div>
+            </details>
           </div>
         </Card>
 

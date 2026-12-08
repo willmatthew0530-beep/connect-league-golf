@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import { ChevronLeft, Clock, MapPin, Pencil } from "lucide-react";
 import { nineLabel } from "@/components/league";
 import { Card, CardHeader, formatHandicap, StatusBadge, TeamMark } from "@/components/ui";
-import { getCourses, getMatchDetail, getPlayers, getSeasonData, getViewer } from "@/lib/data/league";
+import { getCourses, getMatchDetail, getMatchEvents, getPlayers, getSeasonData, getSeasonRules, getViewer, isSampleData } from "@/lib/data/league";
 import { formatMatchDate, formatTeeTime, teamPlayersLabel } from "@/lib/league/dashboard";
+import { formatStatus, matchPosition } from "@/lib/league/match-play";
+import { LiveScorecard } from "./live-scorecard";
 
 export const metadata = { title: "Match" };
 
@@ -12,7 +14,9 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   const { id } = await params;
   const match = await getMatchDetail(id);
   if (!match) notFound();
-  const [{ teams }, viewer, players, courses] = await Promise.all([getSeasonData(match.seasonId), getViewer(), getPlayers(), getCourses()]);
+  const [{ teams }, viewer, players, courses, rules, events] = await Promise.all([
+    getSeasonData(match.seasonId), getViewer(), getPlayers(), getCourses(), getSeasonRules(match.seasonId), getMatchEvents(id),
+  ]);
   const tee = courses.flatMap((c) => c.tees).find((t) => t.id === match.teeId) ?? null;
   const combined = (teamId: string) => {
     const idx = (teams.find((t) => t.id === teamId)?.players ?? []).map((p) => players.find((x) => x.id === p.id)?.currentHandicapIndex ?? null);
@@ -21,20 +25,31 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   const teamA = teams.find((t) => t.id === match.teamA.id);
   const teamB = teams.find((t) => t.id === match.teamB.id);
   const final = match.status === "final";
-  const usesStrokes = match.teamAStrokes > 0 || match.teamBStrokes > 0;
-  const holesA = match.holes.filter((h) => h.winner === "team_a").length;
-  const holesB = match.holes.filter((h) => h.winner === "team_b").length;
-  const played = match.holes.filter((h) => h.winner !== null).length;
-  const totalA = match.holes.reduce((s, h) => s + (h.teamAGross ?? 0), 0);
-  const totalB = match.holes.reduce((s, h) => s + (h.teamBGross ?? 0), 0);
-  const parTotal = match.holes.every((h) => h.par !== null) ? match.holes.reduce((s, h) => s + (h.par ?? 0), 0) : null;
-  const inMatch = Boolean(viewer?.playerId && [teamA, teamB].some((t) => t?.players.some((p) => p.id === viewer.playerId)));
-
+  const position = matchPosition(match.holes.filter((h) => h.sequence <= 9).map((h) => h.winner));
+  const holesA = position.holesWonA;
+  const holesB = position.holesWonB;
+  const played = position.played;
+  const onA = Boolean(viewer?.playerId && teamA?.players.some((p) => p.id === viewer.playerId));
+  const onB = Boolean(viewer?.playerId && teamB?.players.some((p) => p.id === viewer.playerId));
   const status = played === 0
     ? "Not started"
-    : holesA === holesB
-      ? `All square after ${played}`
-      : `${holesA > holesB ? match.teamA.name : match.teamB.name} ${Math.abs(holesA - holesB)} up after ${played}`;
+    : position.lead === 0
+      ? `ALL SQUARE thru ${played}`
+      : `${position.lead > 0 ? match.teamA.name : match.teamB.name} ${formatStatus(Math.abs(position.lead))} thru ${played}`;
+  const snap = match.handicapSnapshot;
+  const sideName = (side: string | null) => (side === "team_a" ? match.teamA.name : side === "team_b" ? match.teamB.name : "");
+  const eventText = (e: (typeof events)[number]) => {
+    const d = e.details ?? {};
+    switch (e.kind) {
+      case "confirmed": return `${sideName(e.side)} confirmed the scorecard`;
+      case "confirmation_cleared": return `A score changed on hole ${d.hole}, so confirmations were cleared`;
+      case "finalized": return `Result made official (${d.team_a_holes}–${d.team_b_holes}, ${d.halved} halved)`;
+      case "reopened": return `Reopened by an admin: ${e.reason}`;
+      case "score_corrected": return `${sideName(e.side)} score on hole ${d.hole} corrected from ${d.old} to ${d.new}`;
+      case "strokes_set": return `Strokes set: ${match.teamA.name} ${d.team_a}, ${match.teamB.name} ${d.team_b}`;
+      default: return e.kind;
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -79,55 +94,23 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         </div>
       </section>
 
-      <Card>
-        <CardHeader title="Scorecard" />
-        <div className="overflow-x-auto">
-          <table className="tabular w-full min-w-[560px] text-center text-sm">
-            <thead>
-              <tr className="bg-forest-50 text-[11px] uppercase tracking-wider text-muted">
-                <th scope="col" className="sticky left-0 bg-forest-50 px-3 py-2 text-left font-semibold">Hole</th>
-                {match.holes.map((h) => <th key={h.sequence} scope="col" className="px-1.5 py-2 font-semibold text-forest-900">{h.courseHoleNumber}</th>)}
-                <th scope="col" className="px-3 py-2 font-semibold">Tot</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="border-b border-line text-xs text-muted">
-                <th scope="row" className="sticky left-0 bg-white px-3 py-1.5 text-left font-medium">Par</th>
-                {match.holes.map((h) => <td key={h.sequence} className="px-1.5 py-1.5">{h.par ?? "–"}</td>)}
-                <td className="px-3 py-1.5">{parTotal ?? "–"}</td>
-              </tr>
-              {[
-                { name: match.teamA.name, key: "A" as const, total: totalA },
-                { name: match.teamB.name, key: "B" as const, total: totalB },
-              ].map((row) => (
-                <tr key={row.key} className="border-b border-line last:border-0">
-                  <th scope="row" className="sticky left-0 max-w-32 truncate bg-white px-3 py-2.5 text-left font-medium text-ink">{row.name}</th>
-                  {match.holes.map((h) => {
-                    const gross = row.key === "A" ? h.teamAGross : h.teamBGross;
-                    const won = h.winner === (row.key === "A" ? "team_a" : "team_b");
-                    const net = row.key === "A" ? h.teamANet : h.teamBNet;
-                    return (
-                      <td key={h.sequence} className="px-1 py-2">
-                        <span className={`inline-flex size-8 items-center justify-center rounded-full ${won ? "bg-forest-900 font-semibold text-white" : h.winner === "halved" ? "bg-forest-50" : ""}`}>
-                          {gross ?? <span className="text-line">·</span>}
-                        </span>
-                        {usesStrokes && gross !== null && net !== gross && <span className="block text-[10px] text-muted">net {net}</span>}
-                      </td>
-                    );
-                  })}
-                  <td className="px-3 py-2 font-semibold text-forest-900">{row.total || "–"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line px-4 py-2.5 text-xs text-muted sm:px-5">
-          <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded-full bg-forest-900" />Hole won</span>
-          <span className="flex items-center gap-1.5"><span className="inline-block size-3 rounded-full bg-forest-50 ring-1 ring-line" />Halved</span>
-          {usesStrokes && <span>Strokes received: {match.teamA.name} {match.teamAStrokes}, {match.teamB.name} {match.teamBStrokes}</span>}
-          {match.holes.some((h) => h.par === null) && <span>Par shows once the course scorecard is entered.</span>}
-        </div>
-      </Card>
+      <LiveScorecard
+        matchId={match.id}
+        status={match.status}
+        nameA={match.teamA.name}
+        nameB={match.teamB.name}
+        holes={match.holes.map((h) => ({ sequence: h.sequence, courseHoleNumber: h.courseHoleNumber, par: h.par, strokeIndex: h.strokeIndex, grossA: h.teamAGross, grossB: h.teamBGross }))}
+        strokesA={match.strokesA}
+        strokesB={match.strokesB}
+        canEditA={Boolean(viewer?.isAdmin || onA)}
+        canEditB={Boolean(viewer?.isAdmin || onB)}
+        isAdmin={Boolean(viewer?.isAdmin)}
+        viewerSide={onA ? "team_a" : onB ? "team_b" : null}
+        confirmedA={match.teamAConfirmedAt !== null}
+        confirmedB={match.teamBConfirmedAt !== null}
+        requireConfirmation={rules.requireConfirmation}
+        live={!isSampleData()}
+      />
 
       <Card>
         <CardHeader title="Match details" />
@@ -148,10 +131,61 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         </dl>
       </Card>
 
-      {inMatch && !final && (
-        <p className="rounded-lg border border-gold-500/40 bg-gold-100/60 px-4 py-3 text-sm text-forest-900">
-          You&apos;re playing in this match. Score entry from your phone is the next feature being built.
-        </p>
+      {snap && (
+        <Card>
+          <CardHeader title="How the strokes were worked out" />
+          <div className="space-y-3 px-4 py-4 text-sm sm:px-5">
+            <p className="text-muted">
+              {snap.tee.name} tees, {snap.tee.nine} nine: Course Rating {snap.tee.courseRating}, Slope {snap.tee.slopeRating}, par {snap.tee.par}.
+              Team handicap = {snap.allowances.low}% of the lower Course Handicap + {snap.allowances.high}% of the higher.
+              {snap.strokesMethod === "difference" ? " The higher team receives the difference." : " Each team receives its full team handicap."}
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {snap.teams.map((t) => (
+                <div key={t.side} className="overflow-x-auto rounded-lg border border-line">
+                  <table className="w-full text-xs">
+                    <caption className="px-3 pt-2 text-left text-sm font-semibold text-forest-900">{sideName(t.side)}</caption>
+                    <thead className="text-muted">
+                      <tr><th scope="col" className="px-3 py-1 text-left font-medium">Player</th><th scope="col" className="px-2 py-1 text-right font-medium">Index</th><th scope="col" className="px-2 py-1 text-right font-medium">Course hcp (9)</th><th scope="col" className="px-3 py-1 text-right font-medium">Share</th></tr>
+                    </thead>
+                    <tbody>
+                      {t.players.map((pl) => (
+                        <tr key={pl.playerId} className="border-t border-line">
+                          <td className="px-3 py-1.5">{pl.name}</td>
+                          <td className="tabular px-2 py-1.5 text-right">{formatHandicap(pl.index)}</td>
+                          <td className="tabular px-2 py-1.5 text-right">{pl.courseHandicap.toFixed(1)}</td>
+                          <td className="tabular px-3 py-1.5 text-right">{pl.allowance}% = {pl.contribution.toFixed(2)}</td>
+                        </tr>
+                      ))}
+                      <tr className="border-t border-line font-semibold text-forest-900">
+                        <td className="px-3 py-1.5" colSpan={3}>Team scramble handicap</td>
+                        <td className="tabular px-3 py-1.5 text-right">{t.unrounded.toFixed(2)} → {t.teamHandicap}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </div>
+            <p className="font-medium text-ink">Strokes received: {match.teamA.name} {snap.strokes.a}, {match.teamB.name} {snap.strokes.b}</p>
+          </div>
+        </Card>
+      )}
+
+      {events.length > 0 && (
+        <Card>
+          <CardHeader title="Scorecard history" />
+          <ol className="divide-y divide-line text-sm">
+            {events.map((e) => (
+              <li key={e.id} className="flex flex-wrap justify-between gap-x-4 gap-y-0.5 px-4 py-2.5 sm:px-5">
+                <span className="text-ink">{eventText(e)}</span>
+                <span className="text-xs text-muted">
+                  {new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Toronto" }).format(new Date(e.at))}
+                  {e.actorName ? ` · ${e.actorName}` : ""}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </Card>
       )}
     </div>
   );

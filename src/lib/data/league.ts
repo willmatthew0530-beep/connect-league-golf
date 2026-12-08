@@ -1,9 +1,11 @@
 import "server-only";
 import { cache } from "react";
 import { pickCurrentSeason, sortStandings } from "@/lib/league/dashboard";
+import { handicapSettings, type HandicapSettings } from "@/lib/league/handicap";
+import { strokesOnHole } from "@/lib/league/match-play";
 import { EMPTY_LINE, headToHead, partnershipKey, resultFor, statLine, type Round } from "@/lib/league/stats";
 import type {
-  AdminOverview, AdminPlayer, AdminPlayerDetail, AdminSchedule, AdminSeason, CourseInfo, MatchDetail, PlayerProfile, PlayerSummary, PlayoffEntry, Season, Team, TeamProfile, Viewer,
+  AdminOverview, AdminPlayer, AdminPlayerDetail, AdminSchedule, AdminSeason, CourseInfo, HandicapScore, MatchDetail, MatchEvent, MatchHandicapSnapshot, PlayerProfile, PlayerSummary, PlayoffEntry, Season, Team, TeamProfile, Viewer,
 } from "@/lib/league/types";
 import { toMatchSummaries, toSeason, toStandings, toStats, toTeams } from "./mappers";
 import type { LeagueSource } from "./rows";
@@ -30,8 +32,26 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   };
 });
 
-export const getSeasons = cache(async (): Promise<Season[]> => {
-  return (await (await getSource()).seasons()).map(toSeason);
+const getSeasonRows = cache(async () => (await getSource()).seasons());
+
+export const getSeasons = cache(async (): Promise<Season[]> => (await getSeasonRows()).map(toSeason));
+
+export interface SeasonRules {
+  handicap: HandicapSettings;
+  requireConfirmation: boolean;
+  points: { win: number; tie: number; loss: number };
+}
+
+export const getSeasonRules = cache(async (seasonId: string): Promise<SeasonRules> => {
+  const row = (await getSeasonRows()).find((s) => s.id === seasonId);
+  const c = (row?.config ?? {}) as Record<string, unknown>;
+  const p = (c.points ?? {}) as Record<string, unknown>;
+  const n = (v: unknown, d: number) => (typeof v === "number" ? v : d);
+  return {
+    handicap: handicapSettings(c),
+    requireConfirmation: c.require_opponent_confirmation !== false,
+    points: { win: n(p.win, 2), tie: n(p.tie, 1), loss: n(p.loss, 0) },
+  };
 });
 
 export const getCurrentSeason = cache(async (): Promise<Season | null> => pickCurrentSeason(await getSeasons()));
@@ -73,10 +93,22 @@ export const getMatchDetail = cache(async (matchId: string): Promise<MatchDetail
   ]);
   const [summary] = toMatchSummaries([row], teams, courses);
   const holeInfo = new Map(holes.map((h) => [h.hole_number, h]));
+  const nineSi = cards.filter((c) => c.hole_sequence <= 9).map((c) => holeInfo.get(c.course_hole_number)?.stroke_index ?? null);
+  const haveSi = nineSi.every((si) => si !== null);
+  const strokesFor = (strokes: number) =>
+    cards.map((c) => {
+      const si = holeInfo.get(c.course_hole_number)?.stroke_index;
+      return haveSi && si !== undefined && strokes > 0 ? strokesOnHole(strokes, si, nineSi as number[]) : 0;
+    });
   return {
     ...summary,
     teamAStrokes: row.team_a_strokes,
     teamBStrokes: row.team_b_strokes,
+    strokesA: strokesFor(row.team_a_strokes),
+    strokesB: strokesFor(row.team_b_strokes),
+    teamAConfirmedAt: row.team_a_confirmed_at ?? null,
+    teamBConfirmedAt: row.team_b_confirmed_at ?? null,
+    handicapSnapshot: (row.handicap_snapshot as MatchHandicapSnapshot | null | undefined) ?? null,
     holes: cards.map((c) => ({
       sequence: c.hole_sequence,
       courseHoleNumber: c.course_hole_number,
@@ -347,6 +379,8 @@ export const getCourses = cache(async (): Promise<CourseInfo[]> => {
         id: t.id, courseId: t.course_id, name: t.name,
         courseRating: t.course_rating === null ? null : Number(t.course_rating),
         slopeRating: t.slope_rating, dataSource: t.data_source, verifiedAt: t.verified_at,
+        front: t.front_course_rating !== null && t.front_slope_rating !== null ? { courseRating: Number(t.front_course_rating), slopeRating: t.front_slope_rating } : null,
+        back: t.back_course_rating !== null && t.back_slope_rating !== null ? { courseRating: Number(t.back_course_rating), slopeRating: t.back_slope_rating } : null,
       })),
     matches: matches.filter((m) => m.course_id === c.id).length,
   }));
@@ -358,6 +392,24 @@ export const getAdminSchedule = cache(async (seasonId: string): Promise<AdminSch
   if (!season) return null;
   const [{ teams, matches }, courses] = await Promise.all([getSeasonData(seasonId), getCourses()]);
   return { season, teams: [...teams].sort((a, b) => a.name.localeCompare(b.name)), matches, courses };
+});
+
+export const getMatchEvents = cache(async (matchId: string): Promise<MatchEvent[]> => {
+  const src = await getSource();
+  const [events, viewer] = await Promise.all([src.matchEvents(matchId), getViewer()]);
+  const profiles = viewer?.isAdmin ? await src.profiles() : [];
+  const name = new Map(profiles.map((p) => [p.id, p.full_name || p.email]));
+  return events.map((e) => ({
+    id: e.id, kind: e.kind, side: e.side, reason: e.reason, details: e.details,
+    actorName: e.actor_id ? name.get(e.actor_id) ?? null : null, at: e.created_at,
+  }));
+});
+
+export const getHandicapScores = cache(async (playerId: string): Promise<HandicapScore[]> => {
+  return (await (await getSource()).handicapScores(playerId)).map((s) => ({
+    id: s.id, playedOn: s.played_on, courseName: s.course_name, teeName: s.tee_name, adjustedGross: s.adjusted_gross_score,
+    courseRating: Number(s.course_rating), slopeRating: s.slope_rating, pcc: s.pcc, differential: Number(s.score_differential), source: s.source,
+  }));
 });
 
 export const isSampleData = () => sampleMode() !== null;

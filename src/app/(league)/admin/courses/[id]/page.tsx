@@ -79,20 +79,24 @@ export default async function AdminCoursePage({ params }: PageProps<"/admin/cour
           <Card>
             <CardHeader title="Tees and ratings" icon={<Flag className="size-4" />} />
             <div className="space-y-5 px-4 py-4 sm:px-5">
-              <p className="text-sm text-muted">Course and slope ratings are optional. Only enter them from the scorecard or Golf Canada, and say where they come from.</p>
+              <p className="text-sm text-muted">Ratings are optional. Only enter them from the scorecard or Golf Canada, and say where they come from. Handicap strokes need the front- and back-nine Course and Slope Ratings.</p>
               {course.tees.map((t) => (
                 <details key={t.id} className="rounded-lg border border-line">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm">
                     <span className="font-medium text-ink">{t.name}</span>
-                    <span className="text-muted">{t.courseRating !== null || t.slopeRating !== null ? `${t.courseRating ?? "–"} / ${t.slopeRating ?? "–"}` : "No ratings"}</span>
+                    <span className="text-right text-xs text-muted">
+                      {t.courseRating !== null || t.slopeRating !== null ? `18: ${t.courseRating ?? "–"} / ${t.slopeRating ?? "–"}` : "18: no ratings"}
+                      <span className="block">{t.front ? `Front ${t.front.courseRating} / ${t.front.slopeRating}` : "Front: –"} · {t.back ? `Back ${t.back.courseRating} / ${t.back.slopeRating}` : "Back: –"}</span>
+                    </span>
                   </summary>
                   <div className="space-y-4 border-t border-line px-3 py-4">
                     <ActionForm action={updateTee} hidden={{ id: t.id, course_id: course.id }} submitLabel="Save tee">
                       <Field label="Tee name" name="name" defaultValue={t.name} required />
                       <div className="grid grid-cols-2 gap-3">
-                        <Field label="Course rating" name="course_rating" inputMode="decimal" defaultValue={t.courseRating?.toString() ?? ""} />
-                        <Field label="Slope rating" name="slope_rating" inputMode="decimal" defaultValue={t.slopeRating?.toString() ?? ""} />
+                        <Field label="18-hole Course Rating" name="course_rating" inputMode="decimal" defaultValue={t.courseRating?.toString() ?? ""} />
+                        <Field label="18-hole Slope" name="slope_rating" inputMode="decimal" defaultValue={t.slopeRating?.toString() ?? ""} />
                       </div>
+                      <NineFields front={t.front} back={t.back} />
                       <Field label="Source of ratings" name="data_source" defaultValue={t.dataSource ?? ""} />
                     </ActionForm>
                     <ActionForm action={deleteTee} hidden={{ id: t.id }} submitLabel="Remove tee" variant="danger" confirm={`Remove the ${t.name} tees?`} />
@@ -104,9 +108,10 @@ export default async function AdminCoursePage({ params }: PageProps<"/admin/cour
                 <ActionForm action={addTee} hidden={{ course_id: course.id }} submitLabel="Add tees" resetOnSuccess>
                   <Field label="Tee name" name="name" required placeholder="e.g. White" />
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="Course rating" name="course_rating" inputMode="decimal" />
-                    <Field label="Slope rating" name="slope_rating" inputMode="decimal" />
+                    <Field label="18-hole Course Rating" name="course_rating" inputMode="decimal" />
+                    <Field label="18-hole Slope" name="slope_rating" inputMode="decimal" />
                   </div>
+                  <NineFields front={null} back={null} />
                   <Field label="Source of ratings" name="data_source" placeholder="Needed if you enter ratings" />
                 </ActionForm>
               </div>
@@ -134,5 +139,16 @@ export default async function AdminCoursePage({ params }: PageProps<"/admin/cour
         </div>
       </div>
     </>
+  );
+}
+
+function NineFields({ front, back }: { front: { courseRating: number; slopeRating: number } | null; back: { courseRating: number; slopeRating: number } | null }) {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      <Field label="Front 9 Course Rating" name="front_course_rating" inputMode="decimal" defaultValue={front?.courseRating.toString() ?? ""} />
+      <Field label="Front 9 Slope" name="front_slope_rating" inputMode="decimal" defaultValue={front?.slopeRating.toString() ?? ""} />
+      <Field label="Back 9 Course Rating" name="back_course_rating" inputMode="decimal" defaultValue={back?.courseRating.toString() ?? ""} />
+      <Field label="Back 9 Slope" name="back_slope_rating" inputMode="decimal" defaultValue={back?.slopeRating.toString() ?? ""} />
+    </div>
   );
 }

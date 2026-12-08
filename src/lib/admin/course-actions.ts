@@ -77,6 +77,11 @@ export async function saveHoles(_: ActionState, formData: FormData): Promise<Act
   }, PATHS);
 }
 
+const nineRating = z.string().trim().optional().transform((v) => (v ? Number(v) : null))
+  .refine((v) => v === null || (v >= 10 && v <= 45), "A 9-hole Course Rating is usually 30 to 40 (e.g. 35.6). Check the scorecard.");
+const nineSlope = z.string().trim().optional().transform((v) => (v ? Number(v) : null))
+  .refine((v) => v === null || (Number.isInteger(v) && v >= 55 && v <= 155), "Slope Rating is a whole number from 55 to 155.");
+
 const teeSchema = z
   .object({
     course_id: uuid,
@@ -85,15 +90,27 @@ const teeSchema = z
       .refine((v) => v === null || (v >= 20 && v <= 90), "Course rating looks wrong; check the scorecard (e.g. 35.2 for nine holes or 70.4 for 18)."),
     slope_rating: z.string().trim().optional().transform((v) => (v ? Number(v) : null))
       .refine((v) => v === null || (Number.isInteger(v) && v >= 55 && v <= 155), "Slope rating is a whole number from 55 to 155."),
+    front_course_rating: nineRating,
+    front_slope_rating: nineSlope,
+    back_course_rating: nineRating,
+    back_slope_rating: nineSlope,
     data_source: optionalText,
   })
-  .refine((v) => (v.course_rating === null && v.slope_rating === null) || v.data_source, "Add where the ratings come from.");
+  .refine(
+    (v) => [v.course_rating, v.slope_rating, v.front_course_rating, v.front_slope_rating, v.back_course_rating, v.back_slope_rating].every((x) => x === null) || v.data_source,
+    "Add where the ratings come from.",
+  )
+  .refine((v) => (v.front_course_rating === null) === (v.front_slope_rating === null), "Enter both the front-nine Course Rating and Slope Rating, or neither.")
+  .refine((v) => (v.back_course_rating === null) === (v.back_slope_rating === null), "Enter both the back-nine Course Rating and Slope Rating, or neither.");
+
+const anyRating = (v: z.infer<typeof teeSchema>) =>
+  [v.course_rating, v.slope_rating, v.front_course_rating, v.front_slope_rating, v.back_course_rating, v.back_slope_rating].some((x) => x !== null);
 
 export async function addTee(_: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {
     const { db } = await adminDb();
     const values = check(teeSchema, formData);
-    const verified = values.course_rating !== null || values.slope_rating !== null;
+    const verified = anyRating(values);
     const { error } = await db.from("tees").insert({ ...values, verified_at: verified ? new Date().toISOString() : null });
     if (error) throw new Error(error.message);
     return `${values.name} tees added.`;
@@ -105,7 +122,7 @@ export async function updateTee(_: ActionState, formData: FormData): Promise<Act
     const { db } = await adminDb();
     const id = uuid.parse(formData.get("id"));
     const values = check(teeSchema, formData);
-    const verified = values.course_rating !== null || values.slope_rating !== null;
+    const verified = anyRating(values);
     const { course_id: _course, ...rest } = values;
     void _course;
     const { error } = await db.from("tees").update({ ...rest, verified_at: verified ? new Date().toISOString() : null }).eq("id", id);
