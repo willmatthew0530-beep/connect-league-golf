@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { signIn, type SignInState } from "@/lib/auth-actions";
 
@@ -29,6 +30,7 @@ export function SignInForm({ next }: { next?: string }) {
       >
         {pending ? "Signing in…" : "Sign in"}
       </button>
+      <Link href="/sign-in/reset" className="flex min-h-11 items-center justify-center text-sm font-medium text-forest-700 hover:underline">Forgot your password?</Link>
     </form>
   );
 }

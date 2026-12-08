@@ -64,10 +64,10 @@ export function ConfirmInvite({ tokenHash, type, next }: { tokenHash?: string; t
     return (
       <div className="space-y-3 text-sm">
         <p className="font-medium text-ink">This link didn&apos;t work</p>
-        <p className="text-muted">It may have expired or already been used. Ask the commissioner to send a new invitation. ({error})</p>
+        <p className="text-muted">It may have expired or already been used. Use &quot;Forgot your password?&quot; on the sign-in page for a new link, or ask the commissioner to send a new invitation. ({error})</p>
         <Link href="/sign-in" className="inline-flex min-h-11 items-center font-semibold text-forest-700 hover:underline">Go to sign in</Link>
       </div>
     );
   }
-  return <p role="status" className="text-sm text-muted">Confirming your invitation…</p>;
+  return <p role="status" className="text-sm text-muted">Signing you in…</p>;
 }

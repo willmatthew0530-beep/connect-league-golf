@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { safeRedirect } from "@/lib/safe-redirect";
+import { siteOrigin } from "@/lib/admin/helpers";
 import { createClient } from "@/lib/supabase/server";
 
 const signInSchema = z.object({
@@ -57,8 +58,31 @@ export async function setPassword(_prev: PasswordState, formData: FormData): Pro
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check your password." };
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
-  if (!data.user) return { error: "Your sign-in link has expired. Ask the commissioner for a new invitation." };
+  if (!data.user) return { error: "Your link has expired. Use \"Forgot your password?\" on the sign-in page to get a new one." };
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) return { error: error.message };
   redirect("/");
+}
+
+export interface ResetState {
+  error?: string;
+  sent?: boolean;
+  email?: string;
+}
+
+// Sends a password reset link. The answer is the same whether or not the
+// email has an account, so the form can't be used to find out who plays.
+export async function requestPasswordReset(_prev: ResetState, formData: FormData): Promise<ResetState> {
+  const email = String(formData.get("email") ?? "").trim();
+  const parsed = z.email().safeParse(email);
+  if (!parsed.success) return { error: "Enter a valid email address.", email };
+  const supabase = await createClient();
+  const origin = await siteOrigin();
+  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data, {
+    redirectTo: `${origin}/auth/confirm?next=/account/password`,
+  });
+  if (error && /rate|too many/i.test(error.message)) {
+    return { error: "Too many emails were sent just now. Try again in an hour, or ask the commissioner.", email };
+  }
+  return { sent: true, email };
 }
