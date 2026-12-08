@@ -109,10 +109,10 @@ select tests.ok(
 
 -- Player removal.
 select tests.ok(
-  tests.affected($$delete from public.players where email = 'player18@example.com'$$) = 1,
+  tests.affected($$delete from public.players where id = '00000000-0000-0000-0000-000000000118'$$) = 1,
   'a player with no history can be removed');
 select tests.ok(
-  tests.affected($$delete from public.players where email = 'player3@example.com'$$) = 0,
+  tests.affected($$delete from public.players where id = '00000000-0000-0000-0000-000000000103'$$) = 0,
   'a player who has been on a team cannot be deleted');
 
 -- Activation.
@@ -133,7 +133,7 @@ select tests.as_user('00000000-0000-0000-0000-000000000021');
 select tests.fails($$select public.set_player_active('00000000-0000-0000-0000-000000000103', false)$$,
   'only an admin', 'players cannot deactivate accounts');
 select tests.ok(
-  tests.affected($$delete from public.players where email = 'player17@example.com'$$) = 0,
+  tests.affected($$delete from public.players where id = '00000000-0000-0000-0000-000000000117'$$) = 0,
   'players cannot remove players');
 select tests.ok(
   tests.affected($$update public.teams set name = 'Hacked'$$) = 0,

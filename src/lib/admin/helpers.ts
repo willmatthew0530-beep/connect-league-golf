@@ -2,6 +2,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
+import { sendEmailsSoon } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 
 // Shared by the admin server actions.
@@ -29,6 +30,7 @@ export async function run(fn: () => Promise<string | void>, paths: string[] = ["
   try {
     const ok = await fn();
     for (const p of paths) revalidatePath(p, "layout");
+    sendEmailsSoon();
     return { ok: ok || "Saved." };
   } catch (e) {
     if (e && typeof e === "object" && "digest" in e && String((e as { digest: string }).digest).startsWith("NEXT_REDIRECT")) throw e;

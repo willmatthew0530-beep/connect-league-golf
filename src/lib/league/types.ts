@@ -27,6 +27,7 @@ export interface Team {
   slug: string;
   logoUrl: string | null;
   players: [PlayerRef, PlayerRef];
+  description?: string | null;
 }
 
 export interface MatchSummary {

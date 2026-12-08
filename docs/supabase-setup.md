@@ -76,6 +76,23 @@ the database refuses to remove the last admin.
 
 The two `NEXT_PUBLIC_` values must be Vercel type **Config**, not Secret.
 
+### Optional: email notifications and match reminders
+
+Notifications always appear in the app (the bell). Email copies and the daily
+match reminders need these extra variables in Vercel. Until they are set, the
+app works without them and members' email boxes are left as they are.
+
+| Variable | Where it comes from | Vercel type |
+| --- | --- | --- |
+| `RESEND_API_KEY` | A free [Resend](https://resend.com) account > API Keys | **Secret** |
+| `NOTIFY_FROM_EMAIL` | A sender on a domain you verified in Resend, e.g. `Connect League Golf <league@yourdomain.ca>` | Config |
+| `CRON_SECRET` | Any long random string (Vercel sends it to the daily job) | **Secret** |
+| `SITE_URL` | The app's address, e.g. `https://connect-league-golf.vercel.app` (optional; the production URL is used otherwise) | Config |
+
+The daily job (`vercel.json`) runs at 13:00 UTC (8 or 9 AM in Toronto). It
+queues reminders for tomorrow's matches and sends any pending emails. Other
+emails go out within moments of the event that caused them.
+
 The publishable key is designed to be public: it can only do what row-level
 security allows.
 
@@ -84,7 +101,7 @@ security allows.
 Either:
 
 - Open `/status` on the running app (local or Vercel). It should say
-  **Connected to Supabase**, schema version `20261208040000`, 25 tables.
+  **Connected to Supabase**, schema version `20261208050000`, 30 tables.
 - Or run `select public.app_health();` in the SQL Editor.
 
 ## What the database contains
@@ -103,11 +120,17 @@ Either:
 | Playoffs | `playoffs` | Per team per round: seed, match, advancement. |
 | (supporting) | `courses`, `tees`, `holes` | Entered from the official scorecard. Ratings stay empty until a source is recorded. |
 | (supporting) | `audit_log` | Every change to league data, with who made it. Admins only. |
+| (social) | `notifications`, `notification_preferences` | Each member's inbox and their per-type in-app and email choices. Created by the database when matches change, results are confirmed, playoffs are set and announcements are posted. |
+| (social) | `announcements`, `match_comments`, `league_photos` | The Clubhouse board, comments on matches, and members-only photos (storage bucket `league-photos`). |
 
 ## Permissions summary
 
 - Signed-out visitors: nothing except the health check.
 - Active members: read all league information; edit their own name and photo.
+  Members never see each other's email addresses: the database hides the
+  email columns from everyone except admins.
+- Members: comment on matches, share photos, edit their own team's
+  description, and choose which notifications they get.
 - Players in a match: enter their own team's gross scores until the match is
   final, and submit a completed card (`submit_scorecard`).
 - Admins: manage seasons, players, handicaps, courses, teams, matches,

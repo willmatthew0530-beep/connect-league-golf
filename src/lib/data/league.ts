@@ -345,12 +345,12 @@ export const getAdminOverview = cache(async (): Promise<AdminOverview> => {
 // ---------------------------------------------------------------------------
 
 export const getAdminPlayers = cache(async (): Promise<AdminPlayer[]> => {
-  const [rows, list] = await Promise.all([getPlayerRows(), getPlayers()]);
+  const [rows, list, emails] = await Promise.all([getPlayerRows(), getPlayers(), (await getSource()).playerEmails()]);
   const byId = new Map(list.map((p) => [p.id, p]));
   return rows
     .map((r) => ({
       ...(byId.get(r.id) as PlayerSummary),
-      email: r.email,
+      email: emails.get(r.id) ?? "",
       account: r.user_id ? ("linked" as const) : r.invited_at ? ("invited" as const) : ("none" as const),
       invitedAt: r.invited_at,
     }))

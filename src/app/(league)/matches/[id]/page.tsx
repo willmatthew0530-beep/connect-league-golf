@@ -7,6 +7,8 @@ import { Card, CardHeader, formatHandicap, StatusBadge, TeamMark } from "@/compo
 import { getCourses, getMatchDetail, getMatchEvents, getPlayers, getSeasonData, getSeasonRules, getViewer, isSampleData } from "@/lib/data/league";
 import { formatMatchDate, formatTeeTime, teamPlayersLabel } from "@/lib/league/dashboard";
 import { formatStatus, matchPosition } from "@/lib/league/match-play";
+import { getLeaguePhotos, getMatchComments } from "@/lib/data/social";
+import { MatchComments, MatchPhotos } from "@/components/match-social";
 import { LiveScorecard } from "./live-scorecard";
 
 export const metadata = { title: "Match" };
@@ -15,8 +17,9 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   const { id } = await params;
   const match = await getMatchDetail(id);
   if (!match) notFound();
-  const [{ teams }, viewer, players, courses, rules, events] = await Promise.all([
+  const [{ teams }, viewer, players, courses, rules, events, comments, photos] = await Promise.all([
     getSeasonData(match.seasonId), getViewer(), getPlayers(), getCourses(), getSeasonRules(match.seasonId), getMatchEvents(id),
+    getMatchComments(id), getLeaguePhotos(id, 24),
   ]);
   const tee = courses.flatMap((c) => c.tees).find((t) => t.id === match.teeId) ?? null;
   const combined = (teamId: string) => {
@@ -191,6 +194,9 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
           </ol>
         </Card>
       )}
+
+      <MatchPhotos matchId={match.id} photos={photos} canPost={Boolean(viewer)} />
+      <MatchComments matchId={match.id} comments={comments} canPost={Boolean(viewer)} />
     </div>
   );
 }

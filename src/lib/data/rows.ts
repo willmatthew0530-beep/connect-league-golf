@@ -5,11 +5,11 @@ import type { MatchStatus, SeasonStatus } from "@/lib/league/types";
 
 export interface SeasonRow { id: string; name: string; start_date: string; end_date: string; status: SeasonStatus; config?: unknown }
 export interface PlayerRow {
-  id: string; user_id: string | null; first_name: string; last_name: string; email: string;
+  id: string; user_id: string | null; first_name: string; last_name: string;
   current_handicap_index: number | null; previous_handicap_index: number | null; is_active: boolean;
   photo_path: string | null; invited_at: string | null;
 }
-export interface TeamRow { id: string; season_id: string; name: string; slug: string; player_1_id: string; player_2_id: string; logo_url: string | null }
+export interface TeamRow { id: string; season_id: string; name: string; slug: string; player_1_id: string; player_2_id: string; logo_url: string | null; description?: string | null }
 export interface CourseRow { id: string; name: string; facility: string; city: string; is_active: boolean; data_source: string | null; notes: string | null }
 export interface TeeRow { id: string; course_id: string; name: string; course_rating: number | string | null; slope_rating: number | null; data_source: string | null; verified_at: string | null;
   front_course_rating: number | string | null; front_slope_rating: number | null; back_course_rating: number | string | null; back_slope_rating: number | null }
@@ -64,6 +64,11 @@ export interface SeasonAwardRow {
   citation: string | null; method: "suggested" | "manual"; awarded_at: string;
 }
 export interface PlayerOfWeekRow { id: string; season_id: string; week_number: number; player_id: string; citation: string | null; method: "suggested" | "manual"; approved_at: string }
+export interface NotificationRow { id: number; kind: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string }
+export interface PreferenceRow { kind: string; in_app: boolean; email: boolean }
+export interface AnnouncementRow { id: string; title: string; body: string; pinned: boolean; author_id: string | null; created_at: string; updated_at: string }
+export interface CommentRow { id: string; match_id: string; author_id: string; body: string; created_at: string; edited_at: string | null; removed_at: string | null }
+export interface LeaguePhotoRow { id: string; uploader_id: string; match_id: string | null; path: string; caption: string | null; created_at: string }
 export interface ProfileRow { id: string; full_name: string; email: string; role: "admin" | "player"; is_active: boolean }
 
 /** Everything the app reads, behind one interface so pages don't care where it comes from. */
@@ -95,6 +100,14 @@ export interface LeagueSource {
   awardTypes(): Promise<AwardTypeRow[]>;
   seasonAwards(): Promise<SeasonAwardRow[]>;
   playersOfWeek(): Promise<PlayerOfWeekRow[]>;
+  /** The signed-in member's own notifications (newest first). */
+  notifications(limit: number): Promise<NotificationRow[]>;
+  unreadCount(): Promise<number>;
+  notificationPreferences(): Promise<PreferenceRow[]>;
+  announcements(limit: number): Promise<AnnouncementRow[]>;
+  matchComments(matchId: string): Promise<CommentRow[]>;
+  leaguePhotos(filter: { matchId?: string; limit: number }): Promise<LeaguePhotoRow[]>;
+  leaguePhotoUrls(paths: string[]): Promise<Map<string, string>>;
   memberCounts(): Promise<{ members: number; admins: number }>;
   allTeams(): Promise<TeamRow[]>;
   allMatches(): Promise<MatchRow[]>;
@@ -103,7 +116,9 @@ export interface LeagueSource {
   scorecardsFor(matchIds: string[]): Promise<ScorecardRow[]>;
   /** Short-lived URLs for player photos, keyed by storage path. */
   photoUrls(paths: string[]): Promise<Map<string, string>>;
-  /** All accounts (admins only; others see just their own). */
+  /** Players' email addresses (admins only; empty for everyone else). */
+  playerEmails(): Promise<Map<string, string>>;
+  /** All accounts. Email addresses are filled in for admins only. */
   profiles(): Promise<ProfileRow[]>;
   coursesWithHoles(): Promise<number>;
 }

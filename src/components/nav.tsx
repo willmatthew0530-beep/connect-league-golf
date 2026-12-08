@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, CalendarDays, Ellipsis, History, House, ListOrdered, LogOut, Network, ShieldCheck, Users } from "lucide-react";
+import { BarChart3, CalendarDays, Ellipsis, History, House, ListOrdered, LogOut, Megaphone, Network, ShieldCheck, Users } from "lucide-react";
 import { signOut } from "@/lib/auth-actions";
 
 const ITEMS = [
@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/matches", label: "Matches", icon: CalendarDays },
   { href: "/standings", label: "Standings", icon: ListOrdered },
   { href: "/players", label: "Players", icon: Users },
+  { href: "/clubhouse", label: "Clubhouse", icon: Megaphone },
   { href: "/stats", label: "Stats", icon: BarChart3 },
   { href: "/playoffs", label: "Playoffs", icon: Network },
   { href: "/history", label: "History", icon: History },
@@ -24,8 +25,8 @@ function isActive(pathname: string, href: string) {
 export function DesktopNav({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Main" className="hidden md:block">
-      <ul className="flex items-center gap-1">
+    <nav aria-label="Main" className="hidden lg:block">
+      <ul className="flex items-center">
         {ITEMS.filter((i) => !("adminOnly" in i) || isAdmin).map(({ href, label }) => {
           const active = isActive(pathname, href);
           return (
@@ -33,12 +34,12 @@ export function DesktopNav({ isAdmin }: { isAdmin: boolean }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`relative rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                className={`relative whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition-colors xl:px-3 ${
                   active ? "text-white" : "text-forest-100/75 hover:text-white"
                 }`}
               >
                 {label}
-                {active && <span className="absolute inset-x-3 -bottom-[13px] h-0.5 rounded-full bg-gold-500" aria-hidden />}
+                {active && <span className="absolute inset-x-2.5 -bottom-[13px] xl:inset-x-3 h-0.5 rounded-full bg-gold-500" aria-hidden />}
               </Link>
             </li>
           );
@@ -67,7 +68,7 @@ export function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
   }, [open]);
 
   return (
-    <nav aria-label="Main" className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-forest-800 bg-forest-900 md:hidden">
+    <nav aria-label="Main" className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-forest-800 bg-forest-900 lg:hidden">
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {primary.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);

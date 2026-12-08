@@ -135,8 +135,12 @@ export async function invitePlayer(_: ActionState, formData: FormData): Promise<
   return run(async () => {
     const { db } = await adminDb();
     const id = uuid.parse(formData.get("id"));
-    const { data: player, error } = await db.from("players").select("id, first_name, last_name, email, user_id").eq("id", id).single();
+    const { data: row, error } = await db.from("players").select("id, first_name, last_name, user_id").eq("id", id).single();
     if (error) throw new Error(error.message);
+    const { data: emails } = await db.rpc("admin_player_emails");
+    const email = ((emails ?? []) as { player_id: string; email: string }[]).find((e) => e.player_id === id)?.email;
+    if (!email) throw new Error("This player has no email address on file.");
+    const player = { ...row, email };
     if (player.user_id) throw new Error("This player already has an account.");
 
     const admin = createAdminClient();

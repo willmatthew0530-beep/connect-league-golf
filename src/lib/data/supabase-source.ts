@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { LeagueSource, ScorecardRow } from "./rows";
+import type { LeagueSource, ProfileRow, ScorecardRow } from "./rows";
 
 const MATCH_COLS =
   "id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, start_hole, tee_id, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin, bracket_slot, team_a_points, team_b_points, team_a_confirmed_at, team_b_confirmed_at, handicap_snapshot";
@@ -21,12 +21,14 @@ export async function supabaseSource(): Promise<LeagueSource> {
     async viewer() {
       const { data } = await db.auth.getUser();
       if (!data.user) return null;
-      const { data: profile } = await db
+      const { data: row } = await db
         .from("profiles")
-        .select("id, full_name, email, role, is_active")
+        .select("id, full_name, role, is_active")
         .eq("id", data.user.id)
         .maybeSingle();
-      if (!profile) return null;
+      if (!row) return null;
+      // Email comes from the signed-in session; it is not readable from profiles.
+      const profile = { ...row, email: data.user.email ?? "" };
       const { data: player } = await db.from("players").select("id").eq("user_id", data.user.id).maybeSingle();
       return { profile, playerId: player?.id ?? null };
     },
@@ -35,11 +37,11 @@ export async function supabaseSource(): Promise<LeagueSource> {
       rows(
         db
           .from("players")
-          .select("id, user_id, first_name, last_name, email, current_handicap_index, previous_handicap_index, is_active, photo_path, invited_at")
+          .select("id, user_id, first_name, last_name, current_handicap_index, previous_handicap_index, is_active, photo_path, invited_at")
           .order("last_name"),
       ),
     teams: (seasonId) =>
-      rows(db.from("teams").select("id, season_id, name, slug, player_1_id, player_2_id, logo_url").eq("season_id", seasonId).order("name")),
+      rows(db.from("teams").select("id, season_id, name, slug, player_1_id, player_2_id, logo_url, description").eq("season_id", seasonId).order("name")),
     courses: () => rows(db.from("courses").select("id, name, facility, city, is_active, data_source, notes").order("name")),
     tees: () => rows(db.from("tees").select("id, course_id, name, course_rating, slope_rating, data_source, verified_at, front_course_rating, front_slope_rating, back_course_rating, back_slope_rating").order("name")),
     holes: (courseId) =>
@@ -136,12 +138,43 @@ export async function supabaseSource(): Promise<LeagueSource> {
       rows(db.from("season_awards").select("id, season_id, award_type_id, award_name, player_id, team_id, citation, method, awarded_at").order("awarded_at")),
     playersOfWeek: () =>
       rows(db.from("player_of_week").select("id, season_id, week_number, player_id, citation, method, approved_at").order("week_number")),
+    async notifications(limit) {
+      const { data } = await db.auth.getUser();
+      if (!data.user) return [];
+      return rows(db.from("notifications").select("id, kind, title, body, link, read_at, created_at").eq("profile_id", data.user.id).eq("in_app", true).order("created_at", { ascending: false }).limit(limit));
+    },
+    async unreadCount() {
+      const { data } = await db.auth.getUser();
+      if (!data.user) return 0;
+      const { count } = await db.from("notifications").select("id", { count: "exact", head: true }).eq("profile_id", data.user.id).eq("in_app", true).is("read_at", null);
+      return count ?? 0;
+    },
+    async notificationPreferences() {
+      const { data } = await db.auth.getUser();
+      if (!data.user) return [];
+      return rows(db.from("notification_preferences").select("kind, in_app, email").eq("profile_id", data.user.id));
+    },
+    announcements: (limit) =>
+      rows(db.from("announcements").select("id, title, body, pinned, author_id, created_at, updated_at").order("pinned", { ascending: false }).order("created_at", { ascending: false }).limit(limit)),
+    matchComments: (matchId) =>
+      rows(db.from("match_comments").select("id, match_id, author_id, body, created_at, edited_at, removed_at").eq("match_id", matchId).order("created_at")),
+    leaguePhotos: ({ matchId, limit }) => {
+      let q = db.from("league_photos").select("id, uploader_id, match_id, path, caption, created_at").order("created_at", { ascending: false }).limit(limit);
+      if (matchId) q = q.eq("match_id", matchId);
+      return rows(q);
+    },
+    async leaguePhotoUrls(paths) {
+      const unique = [...new Set(paths.filter(Boolean))];
+      if (unique.length === 0) return new Map();
+      const { data } = await db.storage.from("league-photos").createSignedUrls(unique, 60 * 60);
+      return new Map((data ?? []).filter((d) => d.signedUrl && d.path).map((d) => [d.path as string, d.signedUrl]));
+    },
     async memberCounts() {
       const all = await db.from("profiles").select("id", { count: "exact", head: true }).eq("is_active", true);
       const admins = await db.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("is_active", true);
       return { members: all.count ?? 0, admins: admins.count ?? 0 };
     },
-    allTeams: () => rows(db.from("teams").select("id, season_id, name, slug, player_1_id, player_2_id, logo_url")),
+    allTeams: () => rows(db.from("teams").select("id, season_id, name, slug, player_1_id, player_2_id, logo_url, description")),
     allMatches: () => rows(db.from("matches").select(MATCH_COLS).order("match_date")),
     allHoles: () => rows(db.from("holes").select(HOLE_COLS)),
     allPlayoffs: () => rows(db.from("playoffs").select("season_id, team_id, seed, round, match_id, advancement_status")),
@@ -166,7 +199,17 @@ export async function supabaseSource(): Promise<LeagueSource> {
       const { data } = await db.storage.from("player-photos").createSignedUrls(unique, 60 * 60);
       return new Map((data ?? []).filter((d) => d.signedUrl && d.path).map((d) => [d.path as string, d.signedUrl]));
     },
-    profiles: () => rows(db.from("profiles").select("id, full_name, email, role, is_active").order("email")),
+    async profiles() {
+      const list = await rows<Omit<ProfileRow, "email">>(db.from("profiles").select("id, full_name, role, is_active").order("full_name"));
+      const { data: emails } = await db.rpc("admin_profile_emails");
+      const byId = new Map(((emails ?? []) as { profile_id: string; email: string }[]).map((e) => [e.profile_id, e.email]));
+      return list.map((p) => ({ ...p, email: byId.get(p.id) ?? "" }));
+    },
+    async playerEmails() {
+      const { data, error } = await db.rpc("admin_player_emails");
+      if (error) return new Map();
+      return new Map(((data ?? []) as { player_id: string; email: string }[]).map((e) => [e.player_id, e.email]));
+    },
     async coursesWithHoles() {
       const data = await rows<{ course_id: string }>(db.from("holes").select("course_id"));
       return new Set(data.map((h) => h.course_id)).size;

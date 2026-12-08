@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { friendly, type ActionState } from "@/lib/admin/helpers";
+import { sendEmailsSoon } from "@/lib/email";
 import { createClient } from "@/lib/supabase/server";
 
 // Score entry and confirmation. The database decides who may do what:
@@ -28,6 +29,7 @@ async function attempt(matchId: string, fn: () => Promise<string>): Promise<Acti
   try {
     const ok = await fn();
     done(matchId);
+    sendEmailsSoon();
     return { ok };
   } catch (e) {
     return { error: friendly(e instanceof Error ? e.message : String(e)) };

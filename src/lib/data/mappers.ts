@@ -25,6 +25,7 @@ export function toTeams(rows: TeamRow[], players: PlayerRow[]): Team[] {
     name: t.name,
     slug: t.slug,
     logoUrl: t.logo_url,
+    description: t.description ?? null,
     players: [toPlayerRef(byId.get(t.player_1_id), t.player_1_id), toPlayerRef(byId.get(t.player_2_id), t.player_2_id)],
   }));
 }

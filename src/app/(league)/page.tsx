@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, Clock, Flag, ListOrdered, MapPin, Medal, PenLine, Star, TrendingUp, Trophy } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, Megaphone, Flag, ListOrdered, MapPin, Medal, PenLine, Star, TrendingUp, Trophy } from "lucide-react";
 import { MatchCard, nineLabel, StandingsTable } from "@/components/league";
 import { ButtonLink, Card, CardHeader, EmptyState, TeamMark } from "@/components/ui";
 import { getCurrentSeason, getSeasonData, getStatistics, getViewer } from "@/lib/data/league";
@@ -8,6 +8,7 @@ import {
   recentResults, seasonProgress, upcomingMatches,
 } from "@/lib/league/dashboard";
 import type { Season } from "@/lib/league/types";
+import { getAnnouncements } from "@/lib/data/social";
 
 export const metadata = { title: "Home" };
 
@@ -37,7 +38,8 @@ export default async function HomePage() {
     );
   }
 
-  const [{ teams, matches, standings }, stats] = await Promise.all([getSeasonData(season.id), getStatistics({ season: season.id })]);
+  const [{ teams, matches, standings }, stats, news] = await Promise.all([getSeasonData(season.id), getStatistics({ season: season.id }), getAnnouncements(1)]);
+  const latest = news[0] ?? null;
   const today = leagueToday();
   const myTeam = viewer?.playerId ? teams.find((t) => t.players.some((p) => p.id === viewer.playerId)) ?? null : null;
   const progress = seasonProgress(matches);
@@ -89,7 +91,18 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      {latest && (
+        <Link href={`/clubhouse#a-${latest.id}`} className="flex min-h-14 items-center gap-3 rounded-xl border border-gold-500/50 bg-gold-100/60 px-4 py-3 hover:border-gold-500">
+          <Megaphone className="size-5 shrink-0 text-gold-600" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-semibold uppercase tracking-wider text-gold-600">Clubhouse</span>
+            <span className="block truncate text-sm font-medium text-forest-900">{latest.title}</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-forest-700" aria-hidden />
+        </Link>
+      )}
+
+      <div className="grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">
         {/* Next match */}
         <Card className="lg:col-span-1">
           <CardHeader title={myTeam ? "Your next match" : "Next match"} icon={<CalendarDays className="size-4" />} href="/matches" linkLabel="Schedule" />

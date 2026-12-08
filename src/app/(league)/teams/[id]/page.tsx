@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, Trophy } from "lucide-react";
+import { ActionForm } from "@/components/admin-forms";
 import { MatchCard } from "@/components/league";
 import { StatLineTable } from "@/components/stats";
 import { Avatar, Card, CardHeader, EmptyState, formatHandicap, StatTile, TeamMark } from "@/components/ui";
 import { getTeamProfile, getViewer } from "@/lib/data/league";
 import { formatNumber, signed } from "@/lib/league/dashboard";
+import { saveTeamDescription } from "@/lib/social-actions";
 
 export const metadata = { title: "Team" };
 
@@ -16,6 +18,8 @@ export default async function TeamPage({ params }: PageProps<"/teams/[id]">) {
   const s = t.standing;
   const results = t.matches.filter((m) => m.status === "final").reverse();
   const upcoming = t.matches.filter((m) => m.status !== "final" && m.status !== "cancelled");
+  const canEdit = Boolean(viewer?.isAdmin || (viewer?.playerId && t.players.some((p) => p.id === viewer.playerId)));
+  const description = t.team.description?.trim() || null;
 
   return (
     <div className="space-y-5">
@@ -31,6 +35,19 @@ export default async function TeamPage({ params }: PageProps<"/teams/[id]">) {
             <h1 className="font-display text-3xl sm:text-4xl">{t.team.name}</h1>
           </div>
         </div>
+        {description && <p className="mt-4 max-w-2xl whitespace-pre-line text-sm leading-relaxed text-forest-100/90">{description}</p>}
+        {canEdit && (
+          <details className="mt-3 max-w-2xl">
+            <summary className="inline-flex min-h-10 cursor-pointer list-none items-center text-sm font-medium text-gold-500 hover:text-gold-100">{description ? "Edit team description" : "Add a team description"}</summary>
+            <div className="mt-2 rounded-xl bg-white p-4 text-ink">
+              <ActionForm action={saveTeamDescription} hidden={{ team_id: t.team.id }} submitLabel="Save description">
+                <label htmlFor="team-description" className="mb-1 block text-sm font-medium">Team description</label>
+                <textarea id="team-description" name="description" rows={3} maxLength={500} defaultValue={description ?? ""} placeholder="A line or two about your team. Please keep contact details off this page."
+                  className="block w-full rounded-lg border border-line bg-white px-3 py-2 text-base outline-none focus:border-forest-600 focus:ring-2 focus:ring-forest-100 sm:text-sm" />
+              </ActionForm>
+            </div>
+          </details>
+        )}
         {t.championships.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2">
             {t.championships.map((c) => (

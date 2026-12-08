@@ -1,7 +1,7 @@
 import "server-only";
 import { computeStandings, standingsRules } from "@/lib/league/standings";
 import type {
-  AwardTypeRow, PlayerOfWeekRow, SeasonArchiveRow, SeasonAwardRow, CourseRow, HandicapRow, HoleRow, LeagueSource, MatchRow, PlayerRoundRow, PlayerRow, PlayoffBracketRow, PlayoffEventRow, PlayoffRow, PlayoffSeedRow, ScorecardRow, SeasonRow,
+  AnnouncementRow, CommentRow, NotificationRow, AwardTypeRow, PlayerOfWeekRow, SeasonArchiveRow, SeasonAwardRow, CourseRow, HandicapRow, HoleRow, LeagueSource, MatchRow, PlayerRoundRow, PlayerRow, PlayoffBracketRow, PlayoffEventRow, PlayoffRow, PlayoffSeedRow, ScorecardRow, SeasonRow,
   StandingDbRow, StatsRow, TeamRow,
 } from "./rows";
 
@@ -40,13 +40,15 @@ function build(sampleMode: SampleMode) {
     user_id: null,
     first_name: f,
     last_name: lastNames[i],
-    email: `sample${i + 1}@example.com`,
     current_handicap_index: null,
     previous_handicap_index: null,
     is_active: true,
     photo_path: null,
     invited_at: null,
   }));
+
+  players[0].user_id = "sample-viewer";
+  players[2].user_id = "sample-player-2";
 
   const season: SeasonRow = {
     id: id("5", 1),
@@ -307,7 +309,33 @@ function build(sampleMode: SampleMode) {
   if (pastPlay) archive(past, pastPlay.playoffRows, pastTeams, 4, "2026-09-10T00:00:00Z");
   if (sampleMode === "history") archive(season, playoffRows, teams, 3, "2027-07-12T00:00:00Z");
 
+  // Social (invented).
+  if (mode === "season") {
+    teams[0].description = "Two early risers who never miss a fairway, or so they claim.";
+    teams[4].description = "Back for another season after last year's title run.";
+  }
+  const announcements: AnnouncementRow[] = mode === "season" ? [
+    { id: id("a1", 1), title: "Season dinner on the patio", body: "Join us after the final regular-season round for burgers on the clubhouse patio. Partners welcome. Let the commissioner know by Friday if you're coming.", pinned: true, author_id: "sample-viewer", created_at: "2027-06-10T14:00:00Z", updated_at: "2027-06-10T14:00:00Z" },
+    { id: id("a1", 2), title: "Cart path only this week", body: "The course has asked for cart path only on Thursday after the weekend rain. Leave a little extra time between holes.", pinned: false, author_id: "sample-viewer", created_at: "2027-06-01T12:00:00Z", updated_at: "2027-06-01T12:00:00Z" },
+  ] : [];
+  const comments: CommentRow[] = [];
+  const firstFinal = matches.find((m) => m.season_id === season.id && m.status === "final");
+  if (firstFinal && mode === "season") {
+    comments.push(
+      { id: id("a2", 1), match_id: firstFinal.id, author_id: "sample-viewer", body: "What a finish on 9. Good match, everyone.", created_at: `${firstFinal.match_date}T23:30:00Z`, edited_at: null, removed_at: null },
+      { id: id("a2", 2), match_id: firstFinal.id, author_id: "sample-player-2", body: "We'll get you next time. That chip-in was unreal.", created_at: `${firstFinal.match_date}T23:41:00Z`, edited_at: null, removed_at: null },
+    );
+  }
+  const notifications: NotificationRow[] = mode === "season" ? [
+    { id: 5, kind: "match_reminder", title: "Tomorrow: Week 6: Team Birch vs Team Pine", body: "Thursday, June 10 at 5:00 PM at Course B (sample), starting on hole 1.", link: "/matches", read_at: null, created_at: "2027-06-09T13:00:00Z" },
+    { id: 4, kind: "announcement", title: "Season dinner on the patio", body: "Join us after the final regular-season round for burgers on the clubhouse patio.", link: "/clubhouse", read_at: null, created_at: "2027-06-10T14:00:00Z" },
+    { id: 3, kind: "weekly_recap", title: "Week 5 recap", body: "Results, the biggest upset, standings movement and next week's matchups.", link: `/clubhouse/recap?season=${season.id}&week=5`, read_at: "2027-06-04T12:00:00Z", created_at: "2027-06-03T23:50:00Z" },
+    { id: 2, kind: "result_mine", title: "Final: Week 5: Team Birch vs Team Fir", body: "Team Birch won 3 up.", link: "/matches", read_at: "2027-06-04T12:00:00Z", created_at: "2027-06-03T23:20:00Z" },
+    { id: 1, kind: "schedule_change", title: "Schedule change: Week 4: Team Birch vs Team Oak", body: "Now Thursday, May 27 at 5:10 PM at Course B (sample).", link: "/matches", read_at: "2027-05-25T12:00:00Z", created_at: "2027-05-24T18:00:00Z" },
+  ] : [];
+
   return {
+    announcements, comments, notifications,
     players, seasons, teams: [...teams, ...pastTeams], courses, holes, matches, scorecards, standings, stats, handicaps,
     playoffs: [...(pastPlay?.playoffRows ?? []), ...playoffRows], playerRounds,
     brackets: [bracket, pastPlay?.bracket ?? null].filter((b): b is PlayoffBracketRow => Boolean(b)),
@@ -360,6 +388,17 @@ export function sampleSource(mode: SampleMode): LeagueSource {
     allPlayoffs: async () => d.playoffs,
     scorecardsFor: async (ids) => d.scorecards.filter((c) => ids.includes(c.match_id)),
     photoUrls: async () => new Map(),
-    profiles: async () => [{ id: "sample-viewer", full_name: "Sample Admin", email: "admin@example.com", role: "admin" as const, is_active: true }],
+    notifications: async (limit) => d.notifications.slice(0, limit),
+    unreadCount: async () => d.notifications.filter((n) => !n.read_at).length,
+    notificationPreferences: async () => [{ kind: "result_league", in_app: true, email: false }],
+    announcements: async (limit) => d.announcements.slice(0, limit),
+    matchComments: async (matchId) => d.comments.filter((c) => c.match_id === matchId),
+    leaguePhotos: async () => [],
+    leaguePhotoUrls: async () => new Map(),
+    playerEmails: async () => new Map(d.players.map((p, i) => [p.id, `sample${i + 1}@example.com`])),
+    profiles: async () => [
+      { id: "sample-viewer", full_name: "Sample Admin", email: "admin@example.com", role: "admin" as const, is_active: true },
+      { id: "sample-player-2", full_name: "Casey Preview", email: "", role: "player" as const, is_active: true },
+    ],
   };
 }
