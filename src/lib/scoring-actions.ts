@@ -90,6 +90,7 @@ export async function reopenMatch(_: ActionState, formData: FormData): Promise<A
   const { match_id } = idOnly.parse({ match_id: formData.get("match_id") });
   const reason = String(formData.get("reason") ?? "").trim();
   if (!reason) return { error: "Give a reason for reopening the match. It's kept in the match history." };
+  if (String(formData.get("confirm_text") ?? "").trim().toUpperCase() !== "REOPEN") return { error: "Type REOPEN to confirm." };
   return attempt(match_id, async () => {
     const db = await signedIn();
     const { error } = await db.rpc("reopen_match", { p_match_id: match_id, p_reason: reason });

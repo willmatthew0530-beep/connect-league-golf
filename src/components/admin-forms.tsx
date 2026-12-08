@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { ActionState } from "@/lib/admin/actions";
 
 type Action = (state: ActionState, formData: FormData) => Promise<ActionState>;
@@ -15,9 +15,11 @@ const BUTTON = {
 /**
  * A form wired to a server action. Shows the action's message underneath and
  * disables the button while it runs. `confirm` asks before submitting.
+ * `typeToConfirm` adds a box the admin must type that word into; the server
+ * checks the same word, so the safeguard can't be skipped.
  */
 export function ActionForm({
-  action, children, submitLabel, pendingLabel, variant = "primary", confirm, resetOnSuccess, className = "", hidden,
+  action, children, submitLabel, pendingLabel, variant = "primary", confirm, resetOnSuccess, className = "", hidden, typeToConfirm, warning,
 }: {
   action: Action;
   children?: ReactNode;
@@ -28,8 +30,13 @@ export function ActionForm({
   resetOnSuccess?: boolean;
   className?: string;
   hidden?: Record<string, string>;
+  typeToConfirm?: string;
+  warning?: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(action, {});
+  const [typed, setTyped] = useState("");
+  const confirmId = useId();
+  const locked = Boolean(typeToConfirm) && typed.trim().toUpperCase() !== typeToConfirm!.toUpperCase();
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (resetOnSuccess && state.ok) ref.current?.reset();
@@ -46,10 +53,18 @@ export function ActionForm({
     >
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {children}
+      {warning && <div className="rounded-lg border border-loss/30 bg-loss/5 px-3 py-2 text-sm text-ink">{warning}</div>}
+      {typeToConfirm && (
+        <div>
+          <label htmlFor={confirmId} className="mb-1 block text-sm font-medium text-ink">Type <span className="font-mono font-semibold text-loss">{typeToConfirm}</span> to confirm</label>
+          <input id={confirmId} name="confirm_text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} required
+            className="block min-h-11 w-full max-w-xs rounded-lg border border-line bg-white px-3 font-mono text-base uppercase outline-none focus:border-loss focus:ring-2 focus:ring-loss/20 sm:text-sm" />
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || locked}
           className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-60 ${BUTTON[variant]}`}
         >
           {pending ? pendingLabel ?? "Saving…" : submitLabel}

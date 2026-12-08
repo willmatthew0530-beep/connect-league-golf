@@ -146,7 +146,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/match
               <CardHeader title="Remove" icon={<Trash2 className="size-4" />} />
               <div className="space-y-3 px-4 py-4 text-sm sm:px-5">
                 <p className="text-muted">Unplayed matches can be deleted until the season starts. After that, cancel instead so the record stays.</p>
-                <ActionForm action={deleteMatch} hidden={hidden} submitLabel="Remove match" variant="danger" confirm="Permanently remove this match from the schedule?" />
+                <ActionForm action={deleteMatch} hidden={hidden} submitLabel="Remove match" variant="danger" typeToConfirm="DELETE" warning="Permanently removes this match from the schedule. To keep a record, cancel it instead." />
               </div>
             </Card>
           )}

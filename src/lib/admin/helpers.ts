@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { sendEmailsSoon } from "@/lib/email";
+import { confirmPhrase } from "@/lib/league/admin";
 import { createClient } from "@/lib/supabase/server";
 
 // Shared by the admin server actions.
@@ -36,6 +37,11 @@ export async function run(fn: () => Promise<string | void>, paths: string[] = ["
     if (e && typeof e === "object" && "digest" in e && String((e as { digest: string }).digest).startsWith("NEXT_REDIRECT")) throw e;
     return { error: friendly(e instanceof Error ? e.message : String(e)) };
   }
+}
+
+/** Server half of the type-to-confirm safeguard: the form must carry the word. */
+export function requireTyped(formData: FormData, word: string) {
+  if (!confirmPhrase(word, formData.get("confirm_text"))) throw new Error(`Type ${word} to confirm.`);
 }
 
 export function friendly(message: string): string {

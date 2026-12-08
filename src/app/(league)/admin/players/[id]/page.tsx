@@ -303,7 +303,7 @@ export default async function AdminPlayerPage({ params, searchParams }: PageProp
               ) : (
                 <>
                   <p className="text-muted">Permanently removes this player. Only possible while they have no team, handicap record or account.</p>
-                  <ActionForm action={deletePlayer} hidden={hidden} submitLabel="Remove player" variant="danger" confirm={`Permanently remove ${p.firstName} ${p.lastName}?`} />
+                  <ActionForm action={deletePlayer} hidden={hidden} submitLabel="Remove player" variant="danger" typeToConfirm="DELETE" warning={<>This permanently removes {p.firstName} {p.lastName}. Players with league history can only be deactivated.</>} />
                 </>
               )}
             </div>

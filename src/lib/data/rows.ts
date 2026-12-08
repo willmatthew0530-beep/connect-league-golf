@@ -69,6 +69,10 @@ export interface PreferenceRow { kind: string; in_app: boolean; email: boolean }
 export interface AnnouncementRow { id: string; title: string; body: string; pinned: boolean; author_id: string | null; created_at: string; updated_at: string }
 export interface CommentRow { id: string; match_id: string; author_id: string; body: string; created_at: string; edited_at: string | null; removed_at: string | null }
 export interface LeaguePhotoRow { id: string; uploader_id: string; match_id: string | null; path: string; caption: string | null; created_at: string }
+export interface AuditRow {
+  id: number; table_name: string; row_id: string; action: "INSERT" | "UPDATE" | "DELETE"; actor_id: string | null;
+  old_data: Record<string, unknown> | null; new_data: Record<string, unknown> | null; at: string;
+}
 export interface ProfileRow { id: string; full_name: string; email: string; role: "admin" | "player"; is_active: boolean }
 
 /** Everything the app reads, behind one interface so pages don't care where it comes from. */
@@ -120,5 +124,7 @@ export interface LeagueSource {
   playerEmails(): Promise<Map<string, string>>;
   /** All accounts. Email addresses are filled in for admins only. */
   profiles(): Promise<ProfileRow[]>;
+  /** Admins only (row-level security): newest first, before an id, optionally only some tables. */
+  auditLog(q: { limit: number; beforeId?: number; tables?: string[] }): Promise<AuditRow[]>;
   coursesWithHoles(): Promise<number>;
 }

@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { buildSeasonSnapshot } from "@/lib/data/history";
-import { adminDb, check, run, uuid, type ActionState } from "./helpers";
+import { adminDb, check, requireTyped, run, uuid, type ActionState } from "./helpers";
 
 const HISTORY_PATHS = ["/admin", "/history", "/players"];
 
@@ -96,6 +96,7 @@ export async function setAwardTypeActive(_: ActionState, formData: FormData): Pr
 export async function deleteAwardType(_: ActionState, formData: FormData): Promise<ActionState> {
   return guarded(async () => {
     const { db } = await adminDb();
+    requireTyped(formData, "DELETE");
     const { error } = await db.from("award_types").delete().eq("id", uuid.parse(formData.get("id")));
     if (error) throw new Error(error.message);
     return "Award deleted.";

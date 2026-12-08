@@ -259,7 +259,7 @@ export function LiveScorecard(p: Props) {
           <details className="mt-4 rounded-lg border border-line">
             <summary className="flex min-h-11 cursor-pointer list-none items-center px-3 text-sm font-medium text-forest-700">Correct a mistake (admin)</summary>
             <div className="border-t border-line px-3 py-3">
-              <ActionForm action={reopenMatch} hidden={{ match_id: p.matchId }} submitLabel="Reopen match" variant="danger">
+              <ActionForm action={reopenMatch} hidden={{ match_id: p.matchId }} submitLabel="Reopen match" variant="danger" typeToConfirm="REOPEN">
                 <label className="block text-sm font-medium text-ink" htmlFor={`reason-${p.matchId}`}>Reason</label>
                 <textarea id={`reason-${p.matchId}`} name="reason" required rows={2} placeholder="e.g. Hole 6 entered as 4; the card shows 5"
                   className="block w-full rounded-lg border border-line px-3 py-2 text-base outline-none focus:border-forest-600 focus:ring-2 focus:ring-forest-100 sm:text-sm" />

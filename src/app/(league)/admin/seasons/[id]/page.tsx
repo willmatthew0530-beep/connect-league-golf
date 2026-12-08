@@ -90,7 +90,7 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
                             <p className="text-sm text-muted"><Lock className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />Partners are permanent for this season.</p>
                           )}
                           {isDraft && (
-                            <ActionForm action={deleteTeam} hidden={{ id: t.id }} submitLabel="Remove team" variant="danger" confirm={`Remove ${t.name} from ${season.name}?`} />
+                            <ActionForm action={deleteTeam} hidden={{ id: t.id }} submitLabel="Remove team" variant="danger" typeToConfirm="DELETE" warning={<>Removes {t.name} from {season.name}.</>} />
                           )}
                         </div>
                       </details>}
@@ -209,7 +209,7 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
                 </div>
               </ActionForm>
               {isDraft && (
-                <ActionForm action={deleteSeason} hidden={{ id: season.id }} submitLabel="Delete draft season" variant="danger" confirm={`Delete ${season.name} and its teams?`} />
+                <ActionForm action={deleteSeason} hidden={{ id: season.id }} submitLabel="Delete draft season" variant="danger" typeToConfirm="DELETE" warning={<>Deletes {season.name} and its teams. Only draft seasons can be deleted.</>} />
               )}
             </div>
           </Card>}

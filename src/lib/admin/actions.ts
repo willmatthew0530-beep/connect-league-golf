@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { adminDb, check, name, optionalText, run, siteOrigin, slugify, uuid, type ActionState } from "./helpers";
+import { adminDb, check, requireTyped, name, optionalText, run, siteOrigin, slugify, uuid, type ActionState } from "./helpers";
 
 export type { ActionState };
 
@@ -46,6 +46,7 @@ export async function deletePlayer(_: ActionState, formData: FormData): Promise<
   let deleted = false;
   const state = await run(async () => {
     const { db } = await adminDb();
+    requireTyped(formData, "DELETE");
     const id = uuid.parse(formData.get("id"));
     const { data: player } = await db.from("players").select("photo_path").eq("id", id).maybeSingle();
     const { data, error } = await db.from("players").delete().eq("id", id).select("id");
@@ -211,6 +212,7 @@ export async function setSeasonStatus(_: ActionState, formData: FormData): Promi
 export async function deleteSeason(_: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {
     const { db } = await adminDb();
+    requireTyped(formData, "DELETE");
     const id = uuid.parse(formData.get("id"));
     await db.from("teams").delete().eq("season_id", id);
     const { data, error } = await db.from("seasons").delete().eq("id", id).select("id");
@@ -268,6 +270,7 @@ export async function changePartners(_: ActionState, formData: FormData): Promis
 export async function deleteTeam(_: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {
     const { db } = await adminDb();
+    requireTyped(formData, "DELETE");
     const id = uuid.parse(formData.get("id"));
     const { data, error } = await db.from("teams").delete().eq("id", id).select("id");
     if (error) throw new Error(error.message);

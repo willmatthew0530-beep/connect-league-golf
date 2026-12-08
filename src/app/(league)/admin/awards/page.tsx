@@ -57,7 +57,7 @@ export default async function AwardTypesPage() {
                       </ActionForm>
                       <div className="flex flex-wrap gap-3">
                         <ActionForm action={setAwardTypeActive} hidden={{ id: type.id, is_active: String(!type.is_active) }} submitLabel={type.is_active ? "Retire award" : "Bring back"} variant="secondary" />
-                        {winners === 0 && <ActionForm action={deleteAwardType} hidden={{ id: type.id }} submitLabel="Delete" variant="danger" confirm={`Delete ${type.name}?`} />}
+                        {winners === 0 && <ActionForm action={deleteAwardType} hidden={{ id: type.id }} submitLabel="Delete" variant="danger" typeToConfirm="DELETE" />}
                       </div>
                       {winners > 0 && <p className="text-xs text-muted">This award has winners in league history, so it can be retired but not deleted.</p>}
                     </div>

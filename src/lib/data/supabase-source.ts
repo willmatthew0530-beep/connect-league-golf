@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
-import type { LeagueSource, ProfileRow, ScorecardRow } from "./rows";
+import type { LeagueSource, ProfileRow, ScorecardRow, AuditRow } from "./rows";
 
 const MATCH_COLS =
   "id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, start_hole, tee_id, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin, bracket_slot, team_a_points, team_b_points, team_a_confirmed_at, team_b_confirmed_at, handicap_snapshot";
@@ -204,6 +204,12 @@ export async function supabaseSource(): Promise<LeagueSource> {
       const { data: emails } = await db.rpc("admin_profile_emails");
       const byId = new Map(((emails ?? []) as { profile_id: string; email: string }[]).map((e) => [e.profile_id, e.email]));
       return list.map((p) => ({ ...p, email: byId.get(p.id) ?? "" }));
+    },
+    async auditLog({ limit, beforeId, tables }) {
+      let q = db.from("audit_log").select("id, table_name, row_id, action, actor_id, old_data, new_data, at").order("id", { ascending: false }).limit(limit);
+      if (beforeId) q = q.lt("id", beforeId);
+      if (tables?.length) q = q.in("table_name", tables);
+      return rows<AuditRow>(q);
     },
     async playerEmails() {
       const { data, error } = await db.rpc("admin_player_emails");

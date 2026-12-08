@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { buildSchedule, roundsNeeded, type HolesRule } from "@/lib/league/schedule";
-import { adminDb, check, run, uuid, type ActionState } from "./helpers";
+import { adminDb, check, requireTyped, run, uuid, type ActionState } from "./helpers";
 
 const PATHS = ["/admin", "/matches", "/", "/standings", "/teams"];
 
@@ -191,6 +191,7 @@ export async function deleteMatch(_: ActionState, formData: FormData): Promise<A
   let seasonId: string | null = null;
   const state = await run(async () => {
     const { db } = await adminDb();
+    requireTyped(formData, "DELETE");
     const id = uuid.parse(formData.get("id"));
     const { data, error } = await db.from("matches").delete().eq("id", id).select("id, season_id");
     if (error) throw new Error(error.message);

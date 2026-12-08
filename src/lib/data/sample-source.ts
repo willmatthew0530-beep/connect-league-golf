@@ -1,7 +1,7 @@
 import "server-only";
 import { computeStandings, standingsRules } from "@/lib/league/standings";
 import type {
-  AnnouncementRow, CommentRow, NotificationRow, AwardTypeRow, PlayerOfWeekRow, SeasonArchiveRow, SeasonAwardRow, CourseRow, HandicapRow, HoleRow, LeagueSource, MatchRow, PlayerRoundRow, PlayerRow, PlayoffBracketRow, PlayoffEventRow, PlayoffRow, PlayoffSeedRow, ScorecardRow, SeasonRow,
+  AnnouncementRow, AuditRow, CommentRow, NotificationRow, AwardTypeRow, PlayerOfWeekRow, SeasonArchiveRow, SeasonAwardRow, CourseRow, HandicapRow, HoleRow, LeagueSource, MatchRow, PlayerRoundRow, PlayerRow, PlayoffBracketRow, PlayoffEventRow, PlayoffRow, PlayoffSeedRow, ScorecardRow, SeasonRow,
   StandingDbRow, StatsRow, TeamRow,
 } from "./rows";
 
@@ -334,7 +334,38 @@ function build(sampleMode: SampleMode) {
     { id: 1, kind: "schedule_change", title: "Schedule change: Week 4: Team Birch vs Team Oak", body: "Now Thursday, May 27 at 5:10 PM at Course B (sample).", link: "/matches", read_at: "2027-05-25T12:00:00Z", created_at: "2027-05-24T18:00:00Z" },
   ] : [];
 
+  // A few audit entries shaped like the real log, so the page has something to show.
+  const audit: AuditRow[] = [];
+  if (mode === "season") {
+    const finals = matches.filter((m) => m.season_id === season.id && m.status === "final").slice(-3);
+    let n = 100;
+    const t3 = teams[3];
+    audit.push(
+      { id: n++, table_name: "seasons", row_id: season.id, action: "UPDATE", actor_id: "sample-viewer", at: `${season.start_date}T12:00:00Z`,
+        old_data: { name: season.name, config: { points: { win: 3, tie: 1, loss: 0 } } }, new_data: { name: season.name, config: { points: { win: 2, tie: 1, loss: 0 } } } },
+      { id: n++, table_name: "teams", row_id: t3.id, action: "UPDATE", actor_id: "sample-viewer", at: `${season.start_date}T13:00:00Z`,
+        old_data: { name: "Team Spruce", season_id: season.id }, new_data: { name: t3.name, season_id: season.id } },
+    );
+    for (const f of finals) {
+      audit.push({ id: n++, table_name: "matches", row_id: f.id, action: "UPDATE", actor_id: "sample-viewer", at: `${f.match_date}T23:15:00Z`,
+        old_data: { status: "submitted", winner_team_id: null, result_margin: null }, new_data: { status: "final", winner_team_id: f.winner_team_id, result_margin: f.result_margin } });
+    }
+    const last = finals.at(-1);
+    if (last) {
+      audit.push(
+        { id: n++, table_name: "scorecards", row_id: `${last.id}:4`, action: "UPDATE", actor_id: "sample-viewer", at: `${last.match_date}T23:40:00Z`,
+          old_data: { match_id: last.id, hole_sequence: 4, team_a_gross: 5 }, new_data: { match_id: last.id, hole_sequence: 4, team_a_gross: 4 } },
+        { id: n++, table_name: "matches", row_id: last.id, action: "UPDATE", actor_id: "sample-viewer", at: `${last.match_date}T23:38:00Z`,
+          old_data: { status: "final" }, new_data: { status: "in_progress" } },
+      );
+    }
+    audit.push({ id: n++, table_name: "teams", row_id: "00000000-0000-4000-8000-ffffffffffff", action: "DELETE", actor_id: "sample-viewer", at: `${season.start_date}T11:00:00Z`,
+      old_data: { name: "Team Test", season_id: season.id }, new_data: null });
+    audit.sort((a, b) => b.at.localeCompare(a.at));
+  }
+
   return {
+    audit,
     announcements, comments, notifications,
     players, seasons, teams: [...teams, ...pastTeams], courses, holes, matches, scorecards, standings, stats, handicaps,
     playoffs: [...(pastPlay?.playoffRows ?? []), ...playoffRows], playerRounds,
@@ -396,6 +427,8 @@ export function sampleSource(mode: SampleMode): LeagueSource {
     leaguePhotos: async () => [],
     leaguePhotoUrls: async () => new Map(),
     playerEmails: async () => new Map(d.players.map((p, i) => [p.id, `sample${i + 1}@example.com`])),
+    auditLog: async ({ limit, beforeId, tables }) =>
+      d.audit.filter((a) => (!beforeId || a.id < beforeId) && (!tables?.length || tables.includes(a.table_name))).slice(0, limit),
     profiles: async () => [
       { id: "sample-viewer", full_name: "Sample Admin", email: "admin@example.com", role: "admin" as const, is_active: true },
       { id: "sample-player-2", full_name: "Casey Preview", email: "", role: "player" as const, is_active: true },
