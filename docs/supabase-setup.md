@@ -110,6 +110,22 @@ Either:
   **Connected to Supabase**, schema version `20261208060000`, 30 tables.
 - Or run `select public.app_health();` in the SQL Editor.
 
+## 6. Check the live site from outside
+
+From a computer with Node installed, in the repository folder:
+
+```bash
+node scripts/check-production.mjs https://your-app.vercel.app
+```
+
+It makes about 20 read-only checks: database connected and up to date,
+signed-out visitors sent to sign in, no sample data, password reset page,
+security headers, and the daily job refusing callers without the secret.
+
+Inside the app, **Admin > Season setup** also shows a deployment check
+(database, sample data off, production deployment, invitations, email and
+reminders) next to the 13-step setup checklist.
+
 ## What the database contains
 
 | Requested table | Table | Notes |

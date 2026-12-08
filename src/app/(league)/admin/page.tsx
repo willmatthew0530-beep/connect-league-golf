@@ -1,13 +1,13 @@
 import Link from "next/link";
 import {
-  AlertTriangle, Archive, Award, CalendarDays, CheckCircle2, ChevronRight, Circle, ClipboardCheck, Flag, GitBranch, History, ListOrdered, MapPin, Scale, ShieldCheck, Trophy, Users,
+  AlertTriangle, Rocket, Archive, Award, CalendarDays, ChevronRight, ClipboardCheck, Flag, GitBranch, History, ListOrdered, MapPin, Scale, ShieldCheck, Trophy, Users,
 } from "lucide-react";
 import { SEASON_STATUS } from "@/components/admin-nav";
 import { roundLabel, StandingsTable } from "@/components/league";
 import { Card, CardHeader, PageHeader, StatTile } from "@/components/ui";
-import { getAdminDashboard } from "@/lib/data/admin";
-import { getAdminOverview } from "@/lib/data/league";
+import { getAdminDashboard, getSetupProgress } from "@/lib/data/admin";
 import { CARD_STATE } from "@/lib/league/admin";
+import { nextStep } from "@/lib/league/setup";
 import { formatMatchDate, formatTeeTime } from "@/lib/league/dashboard";
 
 export const metadata = { title: "Admin" };
@@ -15,21 +15,17 @@ export const metadata = { title: "Admin" };
 const TONE = { info: "border-line bg-white", ok: "border-gold-500/60 bg-gold-100/40", warn: "border-gold-500 bg-gold-100" } as const;
 
 export default async function AdminPage() {
-  const [d, o] = await Promise.all([getAdminDashboard(), getAdminOverview()]);
+  const [d, setup] = await Promise.all([getAdminDashboard(), getSetupProgress()]);
   const s = d.season;
   const sid = s?.id;
   const seasonHref = (path = "") => (sid ? `/admin/seasons/${sid}${path}` : "/admin/seasons");
 
-  const steps = [
-    { done: o.courses > 0 && o.coursesWithHoles === o.courses, icon: MapPin, title: "Courses and scorecards", href: "/admin/courses", detail: o.courses === 0 ? "Add the two Hidden Lake courses with par and stroke index from the official scorecard." : `${o.coursesWithHoles} of ${o.courses} courses have hole data.` },
-    { done: o.activePlayers >= 16, icon: Users, title: "Players", href: "/admin/players", detail: `${o.activePlayers} of 16 active players added.` },
-    { done: o.seasons > 0, icon: Flag, title: "Season and rules", href: "/admin/seasons", detail: s ? `${s.name} (${SEASON_STATUS[s.status] ?? s.status}).` : "Create the season and confirm points, tiebreakers and playoff format." },
-    { done: o.teamsInCurrentSeason >= 8, icon: ListOrdered, title: "Teams", href: seasonHref(), detail: `${o.teamsInCurrentSeason} of 8 teams set for the current season.` },
-    { done: o.matchesInCurrentSeason >= 28, icon: CalendarDays, title: "Schedule", href: seasonHref("/schedule"), detail: `${o.matchesInCurrentSeason} of 28 regular-season matches scheduled.` },
-  ];
-  const setupDone = steps.every((x) => x.done);
+  const required = setup.steps.filter((x) => x.state !== "optional");
+  const setupDone = required.every((x) => x.state === "done");
+  const next = nextStep(setup.steps);
 
   const tools = [
+    { href: "/admin/setup", icon: Rocket, title: "Season setup", detail: "Step-by-step checklist from first season to launch" },
     { href: "/admin/seasons", icon: Flag, title: "Seasons and dates", detail: "Create seasons, edit dates, publish and start" },
     { href: "/admin/players", icon: Users, title: "Players", detail: `The 16 player positions: ${d.players.active} active` },
     { href: seasonHref(), icon: ListOrdered, title: "Teams", detail: `The 8 permanent teams: ${d.teams} set` },
@@ -63,20 +59,14 @@ export default async function AdminPage() {
       </div>
 
       {!setupDone && (
-        <Card className="mb-6">
-          <CardHeader title={`Season setup · ${steps.filter((x) => x.done).length} of ${steps.length}`} />
-          <ol className="divide-y divide-line">
-            {steps.map(({ done, icon: Icon, title, detail, href }) => (
-              <li key={title} className="flex items-start gap-3 px-4 py-3.5 sm:px-5">
-                {done ? <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-win" aria-label="Done" /> : <Circle className="mt-0.5 size-5 shrink-0 text-line" aria-label="To do" />}
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 font-medium text-ink"><Icon className="size-4 text-forest-700" aria-hidden /><Link href={href} className="hover:text-forest-700 hover:underline">{title}</Link></p>
-                  <p className="text-sm text-muted">{detail}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </Card>
+        <Link href="/admin/setup" className="mb-6 flex min-h-16 items-center gap-4 rounded-2xl bg-forest-900 px-5 py-4 text-white hover:bg-forest-950">
+          <Rocket className="size-6 shrink-0 text-gold-500" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Season setup · {required.filter((x) => x.state === "done").length} of {required.length} done</span>
+            {next && <span className="block truncate text-sm text-forest-100/80">Next: {next.title}</span>}
+          </span>
+          <ChevronRight className="size-5 shrink-0" aria-hidden />
+        </Link>
       )}
 
       <div className="mb-6 grid gap-5 lg:grid-cols-[1fr_24rem] lg:items-start [&>*]:min-w-0">

@@ -61,7 +61,8 @@ export async function setPassword(_prev: PasswordState, formData: FormData): Pro
   if (!data.user) return { error: "Your link has expired. Use \"Forgot your password?\" on the sign-in page to get a new one." };
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
   if (error) return { error: error.message };
-  redirect("/");
+  // New players (from an invitation) see the welcome guide first.
+  redirect(formData.get("welcome") === "1" ? "/welcome" : "/");
 }
 
 export interface ResetState {

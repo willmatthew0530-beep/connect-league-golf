@@ -132,6 +132,19 @@ export async function removePhoto(_: ActionState, formData: FormData): Promise<A
   }, ["/admin", "/players", "/teams"]);
 }
 
+async function sendInvite(email: string, fullName: string) {
+  const admin = createAdminClient();
+  if (!admin) {
+    throw new Error("Invitations need the Supabase secret key. Add SUPABASE_SECRET_KEY in Vercel (see docs/supabase-setup.md), redeploy, and try again.");
+  }
+  const origin = await siteOrigin();
+  const { error } = await admin.auth.admin.inviteUserByEmail(email, {
+    redirectTo: `${origin}/auth/confirm?next=${encodeURIComponent("/account/password?welcome=1")}`,
+    data: { full_name: fullName },
+  });
+  return error;
+}
+
 export async function invitePlayer(_: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {
     const { db } = await adminDb();
@@ -141,25 +154,53 @@ export async function invitePlayer(_: ActionState, formData: FormData): Promise<
     const { data: emails } = await db.rpc("admin_player_emails");
     const email = ((emails ?? []) as { player_id: string; email: string }[]).find((e) => e.player_id === id)?.email;
     if (!email) throw new Error("This player has no email address on file.");
-    const player = { ...row, email };
-    if (player.user_id) throw new Error("This player already has an account.");
+    if (row.user_id) throw new Error("This player already has an account.");
 
-    const admin = createAdminClient();
-    if (!admin) {
-      throw new Error("Invitations need the Supabase secret key. Add SUPABASE_SECRET_KEY in Vercel (see docs/supabase-setup.md), redeploy, and try again.");
-    }
-    const origin = await siteOrigin();
-    const { error: inviteError } = await admin.auth.admin.inviteUserByEmail(player.email, {
-      redirectTo: `${origin}/auth/confirm?next=/account/password`,
-      data: { full_name: `${player.first_name} ${player.last_name}` },
-    });
+    const inviteError = await sendInvite(email, `${row.first_name} ${row.last_name}`);
     if (inviteError) {
       if (/already/i.test(inviteError.message)) throw new Error("That email already has an account. It will link to this player automatically.");
       throw new Error(`Supabase could not send the invitation: ${inviteError.message}`);
     }
     await db.from("players").update({ invited_at: new Date().toISOString() }).eq("id", id);
-    return `Invitation sent to ${player.email}.`;
+    return `Invitation sent to ${email}.`;
   });
+}
+
+/**
+ * Invites every active player who has no account and hasn't been invited yet.
+ * Stops at the first rate-limit error so the rest can be sent later; players
+ * already invited are skipped (resend those one at a time).
+ */
+export async function inviteAllPlayers(_: ActionState, _formData: FormData): Promise<ActionState> {
+  void _formData;
+  return run(async () => {
+    const { db } = await adminDb();
+    const { data: rows, error } = await db.from("players").select("id, first_name, last_name, user_id, invited_at, is_active").eq("is_active", true).is("user_id", null).is("invited_at", null);
+    if (error) throw new Error(error.message);
+    if (!rows?.length) return "Everyone active has already been invited or has an account.";
+    const { data: emails } = await db.rpc("admin_player_emails");
+    const emailOf = new Map(((emails ?? []) as { player_id: string; email: string }[]).map((e) => [e.player_id, e.email]));
+
+    let sent = 0;
+    const skipped: string[] = [];
+    for (const p of rows) {
+      const email = emailOf.get(p.id);
+      const name = `${p.first_name} ${p.last_name}`;
+      if (!email) { skipped.push(`${name} (no email)`); continue; }
+      const err = await sendInvite(email, name);
+      if (err) {
+        if (/already/i.test(err.message)) { skipped.push(`${name} (already has an account; it links automatically)`); continue; }
+        const left = rows.length - sent - skipped.length;
+        const why = /rate|too many|limit/i.test(err.message)
+          ? "Supabase's email limit was reached. Wait an hour, or set up custom SMTP in Supabase, then press the button again"
+          : `Supabase said: ${err.message}`;
+        throw new Error(`Sent ${sent}. ${why}; ${left} still to invite.${skipped.length ? ` Skipped: ${skipped.join(", ")}.` : ""}`);
+      }
+      await db.from("players").update({ invited_at: new Date().toISOString() }).eq("id", p.id);
+      sent++;
+    }
+    return `Sent ${sent} invitation${sent === 1 ? "" : "s"}.${skipped.length ? ` Skipped: ${skipped.join(", ")}.` : ""}`;
+  }, ["/admin", "/admin/players", "/admin/setup"]);
 }
 
 // ---------------------------------------------------------------------------

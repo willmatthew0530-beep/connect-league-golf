@@ -19,7 +19,7 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description={viewer ? `Signed in as ${viewer.name}.` : undefined} />
+      <PageHeader title="Settings" description={viewer ? <>Signed in as {viewer.name}. New here? Read <Link href="/welcome" className="font-medium text-forest-700 underline">how the league app works</Link>.</> : undefined} />
       <div className="grid gap-5 lg:grid-cols-[1fr_22rem] lg:items-start">
         <Card>
           <CardHeader title="Notifications" icon={<Bell className="size-4" />} />

@@ -5,10 +5,11 @@ import { setPassword, type PasswordState } from "@/lib/auth-actions";
 
 const INPUT = "block min-h-12 w-full rounded-lg border border-line px-3 text-base outline-none focus:border-forest-600 focus:ring-2 focus:ring-forest-100";
 
-export function PasswordForm() {
+export function PasswordForm({ welcome = false }: { welcome?: boolean }) {
   const [state, action, pending] = useActionState<PasswordState, FormData>(setPassword, {});
   return (
     <form action={action} className="space-y-4">
+      {welcome && <input type="hidden" name="welcome" value="1" />}
       <div>
         <label htmlFor="password" className="mb-1 block text-sm font-medium text-ink">New password</label>
         <input id="password" name="password" type="password" autoComplete="new-password" minLength={8} required className={INPUT} />

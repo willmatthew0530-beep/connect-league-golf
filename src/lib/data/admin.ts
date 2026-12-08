@@ -4,7 +4,8 @@ import { roundLabel } from "@/components/league";
 import { AUDIT_AREAS, describeAudit, matchCounts, scorecardIssues, type AuditArea, type AuditView, type CardIssue, type CardInput, type MatchCounts } from "@/lib/league/admin";
 import { leagueToday, upcomingMatches } from "@/lib/league/dashboard";
 import type { BracketData, MatchSummary, Season, StandingRow } from "@/lib/league/types";
-import { getAdminPlayers, getBracket, getCourses, getCurrentSeason, getSeasonData, getSeasons, getSource, getViewer } from "./league";
+import { setupSteps, type SetupStep } from "@/lib/league/setup";
+import { getAdminPlayers, getBracket, getCourses, getCurrentSeason, getHandicapSaved, getSeasonData, getSeasons, getSource, getViewer } from "./league";
 
 /** Belt and braces: the admin layout already hides these pages, and the database's row-level security limits what non-admins can read. */
 async function assertAdmin() {
@@ -132,4 +133,36 @@ export const getAccessList = cache(async () => {
       return { id: p.id, name: p.full_name || (pl ? `${pl.first_name} ${pl.last_name}` : "Member"), email: p.email, role: p.role, isActive: p.is_active, playerId: pl?.id ?? null };
     }).sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name) : a.role === "admin" ? -1 : 1)),
   };
+});
+
+export interface SetupProgress {
+  season: Season | null;
+  steps: SetupStep[];
+  uninvited: number;
+}
+
+/** The launch checklist, for the newest season that isn't finished. */
+export const getSetupProgress = cache(async (): Promise<SetupProgress> => {
+  await assertAdmin();
+  const [seasons, players, courses] = await Promise.all([getSeasons(), getAdminPlayers(), getCourses()]);
+  const season = [...seasons].filter((s) => s.status !== "completed").sort((a, b) => b.startDate.localeCompare(a.startDate))[0] ?? null;
+  const data = season ? await getSeasonData(season.id) : null;
+  const regular = data ? data.matches.filter((m) => m.stage === "regular" && m.status !== "cancelled") : [];
+  const steps = setupSteps({
+    season,
+    handicapSaved: season ? await getHandicapSaved(season.id) : false,
+    players: players.map((p) => ({ active: p.isActive, hasIndex: p.currentHandicapIndex !== null, account: p.account })),
+    teams: data ? data.teams.filter((t) => t.players.length === 2 && t.players.every(Boolean)).length : 0,
+    courses: courses.map((c) => ({
+      name: c.name,
+      active: c.isActive,
+      frontHoles: c.holes.filter((h) => h.number <= 9).length,
+      backHoles: c.holes.filter((h) => h.number >= 10).length,
+      tees: c.tees.map((t) => ({ front: t.front !== null, back: t.back !== null, full: t.courseRating !== null && t.slopeRating !== null })),
+    })),
+    matchDates: regular.map((m) => m.date),
+    nines: [...new Set(regular.map((m) => (m.startHole === 1 ? "front" : m.startHole === 10 ? "back" : "other") as "front" | "back" | "other"))],
+  });
+  const uninvited = players.filter((p) => p.isActive && p.account === "none").length;
+  return { season, steps, uninvited };
 });

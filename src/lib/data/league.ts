@@ -59,6 +59,13 @@ export const getSeasonRules = cache(async (seasonId: string): Promise<SeasonRule
   };
 });
 
+/** True once the season's handicap rules have been saved (not just defaults). */
+export const getHandicapSaved = cache(async (seasonId: string): Promise<boolean> => {
+  const row = (await getSeasonRows()).find((s) => s.id === seasonId);
+  const c = (row?.config ?? {}) as Record<string, unknown>;
+  return Boolean(c.handicap && typeof c.handicap === "object") || typeof c.handicap_mode === "string";
+});
+
 export const getCurrentSeason = cache(async (): Promise<Season | null> => pickCurrentSeason(await getSeasons()));
 
 const getPlayerRows = cache(async () => (await getSource()).players());

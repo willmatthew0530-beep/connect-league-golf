@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, CalendarDays, Ellipsis, History, House, ListOrdered, LogOut, Megaphone, Network, ShieldCheck, Users } from "lucide-react";
+import { BarChart3, CalendarDays, CircleHelp, Ellipsis, History, House, ListOrdered, LogOut, Megaphone, Network, ShieldCheck, Users } from "lucide-react";
 import { signOut } from "@/lib/auth-actions";
 
 const ITEMS = [
@@ -15,6 +15,7 @@ const ITEMS = [
   { href: "/stats", label: "Stats", icon: BarChart3 },
   { href: "/playoffs", label: "Playoffs", icon: Network },
   { href: "/history", label: "History", icon: History },
+  { href: "/welcome", label: "How it works", icon: CircleHelp, menuOnly: true },
   { href: "/admin", label: "Admin", icon: ShieldCheck, adminOnly: true },
 ] as const;
 
@@ -27,7 +28,7 @@ export function DesktopNav({ isAdmin }: { isAdmin: boolean }) {
   return (
     <nav aria-label="Main" className="hidden lg:block">
       <ul className="flex items-center">
-        {ITEMS.filter((i) => !("adminOnly" in i) || isAdmin).map(({ href, label }) => {
+        {ITEMS.filter((i) => (!("adminOnly" in i) || isAdmin) && !("menuOnly" in i)).map(({ href, label }) => {
           const active = isActive(pathname, href);
           return (
             <li key={href}>

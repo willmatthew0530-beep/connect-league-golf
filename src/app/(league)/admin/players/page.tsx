@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight, UserPlus } from "lucide-react";
 import { ActionForm, Field } from "@/components/admin-forms";
 import { AccountBadge, BackLink, Notice } from "@/components/admin-nav";
+import { InviteAllCard } from "@/components/invite-all";
 import { Avatar, Card, CardHeader, EmptyState, formatHandicap, PageHeader } from "@/components/ui";
 import { createPlayer } from "@/lib/admin/actions";
 import { getAdminPlayers } from "@/lib/data/league";
@@ -45,6 +46,7 @@ export default async function AdminPlayersPage({ searchParams }: PageProps<"/adm
           )}
         </Card>
 
+        <div className="space-y-5">
         <Card>
           <CardHeader title="Add a player" icon={<UserPlus className="size-4" />} />
           <div className="px-4 py-4 sm:px-5">
@@ -61,6 +63,14 @@ export default async function AdminPlayersPage({ searchParams }: PageProps<"/adm
             )}
           </div>
         </Card>
+        {active.length > 0 && (
+          <InviteAllCard
+            uninvited={active.filter((p) => p.account === "none").length}
+            waiting={active.filter((p) => p.account === "invited").length}
+            joined={active.filter((p) => p.account === "linked").length}
+          />
+        )}
+        </div>
       </div>
     </>
   );
