@@ -54,6 +54,16 @@ export interface PlayoffBracketRow {
 }
 export interface PlayoffSeedRow { season_id: string; seed: number; team_id: string }
 export interface PlayoffEventRow { id: number; season_id: string; kind: string; match_id: string | null; team_id: string | null; details: Record<string, unknown> | null; reason: string | null; actor_id: string | null; created_at: string }
+export interface SeasonArchiveRow {
+  season_id: string; champion_team_id: string | null; runner_up_team_id: string | null; third_place_team_id: string | null; fourth_place_team_id: string | null;
+  standings: unknown; snapshot: unknown; archived_at: string; archived_by: string | null;
+}
+export interface AwardTypeRow { id: string; name: string; description: string | null; subject: "player" | "team"; metric: string; is_active: boolean; sort_order: number }
+export interface SeasonAwardRow {
+  id: string; season_id: string; award_type_id: string; award_name: string; player_id: string | null; team_id: string | null;
+  citation: string | null; method: "suggested" | "manual"; awarded_at: string;
+}
+export interface PlayerOfWeekRow { id: string; season_id: string; week_number: number; player_id: string; citation: string | null; method: "suggested" | "manual"; approved_at: string }
 export interface ProfileRow { id: string; full_name: string; email: string; role: "admin" | "player"; is_active: boolean }
 
 /** Everything the app reads, behind one interface so pages don't care where it comes from. */
@@ -81,6 +91,10 @@ export interface LeagueSource {
   playoffBracket(seasonId: string): Promise<PlayoffBracketRow | null>;
   playoffSeeds(seasonId: string): Promise<PlayoffSeedRow[]>;
   playoffEvents(seasonId: string): Promise<PlayoffEventRow[]>;
+  seasonArchives(): Promise<SeasonArchiveRow[]>;
+  awardTypes(): Promise<AwardTypeRow[]>;
+  seasonAwards(): Promise<SeasonAwardRow[]>;
+  playersOfWeek(): Promise<PlayerOfWeekRow[]>;
   memberCounts(): Promise<{ members: number; admins: number }>;
   allTeams(): Promise<TeamRow[]>;
   allMatches(): Promise<MatchRow[]>;

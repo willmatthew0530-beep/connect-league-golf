@@ -190,7 +190,8 @@ export async function updateSeason(_: ActionState, formData: FormData): Promise<
   }, ["/admin", "/"]);
 }
 
-const NEXT_STATUS = z.enum(["scheduled", "active", "playoffs", "completed"]);
+// Playoffs start by confirming the bracket; a season is completed by archiving it.
+const NEXT_STATUS = z.enum(["scheduled", "active"]);
 
 export async function setSeasonStatus(_: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {

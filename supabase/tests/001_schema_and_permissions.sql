@@ -84,7 +84,7 @@ select tests.fails(
 
 insert into public.seasons (id, name, start_date, end_date, status) values
   ('00000000-0000-0000-0000-0000000005a1', '2027 Season', '2027-05-01', '2027-09-30', 'active'),
-  ('00000000-0000-0000-0000-0000000005a2', '2026 Season', '2026-05-01', '2026-09-30', 'completed');
+  ('00000000-0000-0000-0000-0000000005a2', '2026 Season', '2026-05-01', '2026-09-30', 'scheduled');  -- a past season (completed seasons are locked; see 007)
 
 select tests.fails(
   $$insert into public.seasons (name, start_date, end_date, status) values ('Another', '2028-05-01', '2028-09-30', 'active')$$,

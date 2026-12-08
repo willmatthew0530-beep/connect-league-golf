@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { Award, ChevronLeft, Medal, Trophy } from "lucide-react";
 import { IndividualLineTable, StatLineTable } from "@/components/stats";
 import { Avatar, Card, CardHeader, EmptyState, formatHandicap, StatTile, TeamMark } from "@/components/ui";
+import { getPlayerHonours } from "@/lib/data/history";
 import { getPlayerProfile } from "@/lib/data/league";
 import { formatMatchDate, formatNumber } from "@/lib/league/dashboard";
 import { EMPTY_LINE } from "@/lib/league/stats";
@@ -15,6 +16,8 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
   const { id } = await params;
   const p = await getPlayerProfile(id);
   if (!p) notFound();
+  const honours = await getPlayerHonours(id);
+  const hasHonours = honours.titles.length + honours.awards.length + honours.weekly.length > 0;
   const current = p.seasons[0];
   const line = current?.line ?? EMPTY_LINE;
   const ind = p.individual.career;
@@ -46,6 +49,40 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
         <StatTile label="Individual average" value={ind.averageGross === null ? "–" : formatNumber(ind.averageGross)} hint={ind.rounds ? `${ind.rounds} rounds · own ball, 9 holes` : "No individual scores yet"} />
         <StatTile label="Individual low" value={ind.lowGross ?? "–"} hint={ind.averageNet !== null ? `Avg net ${formatNumber(ind.averageNet)}` : "9-hole gross"} />
       </div>
+
+      {hasHonours && (
+        <Card>
+          <CardHeader title="Honours" icon={<Award className="size-4" />} href="/history/awards" linkLabel="All awards" />
+          <ul className="divide-y divide-line">
+            {honours.titles.map((t) => (
+              <li key={`t-${t.seasonId}`} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                <Trophy className="size-5 shrink-0 text-gold-500" aria-hidden />
+                <span className="flex-1 font-semibold text-forest-900">League champion</span>
+                <Link href={`/history/${t.seasonId}`} className="text-sm text-muted hover:underline">{t.seasonName}</Link>
+              </li>
+            ))}
+            {honours.awards.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                <Award className="size-5 shrink-0 text-gold-600" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-ink">{a.awardName}{a.subject === "team" ? ` (with ${a.winnerName})` : ""}</span>
+                  {a.citation && <span className="block text-xs text-muted">{a.citation}</span>}
+                </span>
+                <Link href={`/history/${a.seasonId}`} className="text-sm text-muted hover:underline">{a.seasonName}</Link>
+              </li>
+            ))}
+            {honours.weekly.length > 0 && (
+              <li className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                <Medal className="size-5 shrink-0 text-forest-700" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-ink">Player of the Week × {honours.weekly.length}</span>
+                  <span className="block text-xs text-muted">{honours.weekly.map((w) => `${w.label}, ${w.seasonName}`).join(" · ")}</span>
+                </span>
+              </li>
+            )}
+          </ul>
+        </Card>
+      )}
 
       <Card>
         <CardHeader title="Team scramble results" />

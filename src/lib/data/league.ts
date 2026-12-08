@@ -468,7 +468,7 @@ export const getIndividualRounds = cache(async (): Promise<IndividualRoundView[]
 });
 
 /** Par for each hole of an individual round, in playing order (wrapping 18 to 1). */
-function roundHoles(r: IndividualRoundView, par: Map<string, number>): IndividualRound["holes"] {
+export function roundHoles(r: IndividualRoundView, par: Map<string, number>): IndividualRound["holes"] {
   if (!r.holeScores) return null;
   return r.holeScores.map((gross, i) => ({ gross, par: par.get(`${r.courseId}:${((r.startHole - 1 + i) % 18) + 1}`) ?? null }));
 }

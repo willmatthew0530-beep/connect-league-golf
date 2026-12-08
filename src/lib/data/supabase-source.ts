@@ -129,6 +129,13 @@ export async function supabaseSource(): Promise<LeagueSource> {
     playoffSeeds: (seasonId) => rows(db.from("playoff_seeds").select("season_id, seed, team_id").eq("season_id", seasonId).order("seed")),
     playoffEvents: (seasonId) =>
       rows(db.from("playoff_events").select("id, season_id, kind, match_id, team_id, details, reason, actor_id, created_at").eq("season_id", seasonId).order("created_at")),
+    seasonArchives: () =>
+      rows(db.from("season_archives").select("season_id, champion_team_id, runner_up_team_id, third_place_team_id, fourth_place_team_id, standings, snapshot, archived_at, archived_by")),
+    awardTypes: () => rows(db.from("award_types").select("id, name, description, subject, metric, is_active, sort_order").order("sort_order").order("name")),
+    seasonAwards: () =>
+      rows(db.from("season_awards").select("id, season_id, award_type_id, award_name, player_id, team_id, citation, method, awarded_at").order("awarded_at")),
+    playersOfWeek: () =>
+      rows(db.from("player_of_week").select("id, season_id, week_number, player_id, citation, method, approved_at").order("week_number")),
     async memberCounts() {
       const all = await db.from("profiles").select("id", { count: "exact", head: true }).eq("is_active", true);
       const admins = await db.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("is_active", true);

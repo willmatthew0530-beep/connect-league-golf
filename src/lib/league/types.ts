@@ -349,3 +349,56 @@ export interface BracketData {
   /** Playoff scores entered, so seeds can no longer be reopened. */
   started: boolean;
 }
+
+// ---------------------------------------------------------------------------
+// History, records and awards
+// ---------------------------------------------------------------------------
+
+export type Placement = "champion" | "runner_up" | "third_place" | "fourth_place";
+
+export interface ArchivedStanding {
+  teamId: string; teamName: string; players: string; rank: number; tied: boolean;
+  played: number; wins: number; losses: number; ties: number; points: number; holesWon: number; holesLost: number; holeDifferential: number;
+}
+
+export interface ArchivedPlayer {
+  playerId: string; name: string; teamId: string; teamName: string;
+  /** Team scramble results that season, playoffs included. */
+  team: { played: number; wins: number; losses: number; ties: number; averageScore: number | null };
+  /** Individual rounds dated in the season. */
+  individual: { rounds: number; averageGross: number | null; lowGross: number | null; birdies: number };
+  handicapStart: number | null;
+  handicapEnd: number | null;
+}
+
+/** Everything kept about a season. Stored when it is archived; worked out live before that. */
+export interface SeasonSnapshot {
+  standings: ArchivedStanding[];
+  players: ArchivedPlayer[];
+  teams: { id: string; name: string; players: string; seed: number | null; placement: string | null }[];
+  bracket: { slot: string; label: string; teamA: string; teamB: string; winner: string | null; margin: string | null; date: string }[];
+  counts: { regular: number; playoff: number };
+}
+
+export interface AwardWinner {
+  id: string; seasonId: string; seasonName: string; awardTypeId: string; awardName: string; subject: "player" | "team";
+  winnerId: string; winnerName: string; detail: string | null; citation: string | null; method: "suggested" | "manual"; at: string;
+}
+
+export interface WeeklyAward {
+  id: string; seasonId: string; seasonName: string; week: number; label: string; playerId: string; name: string; teamName: string | null;
+  citation: string | null; method: "suggested" | "manual";
+}
+
+export interface SeasonHistory {
+  season: Season;
+  archivedAt: string | null;
+  podium: { place: Placement; teamId: string; name: string; players: string }[];
+  snapshot: SeasonSnapshot;
+  /** True when the snapshot is the one stored at archiving. */
+  fromArchive: boolean;
+  awards: AwardWinner[];
+  weekly: WeeklyAward[];
+  results: MatchSummary[];
+  hasBracket: boolean;
+}

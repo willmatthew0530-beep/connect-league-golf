@@ -233,6 +233,6 @@ select tests.fails($$insert into public.playoff_seeds (season_id, seed, team_id)
   'permission denied', 'seeds cannot be written directly');
 reset role;
 
-select tests.ok((public.app_health() ->> 'schema_version') = '20261208030000', 'health reports the championship schema');
+select tests.ok((public.app_health() ->> 'schema_version') >= '20261208030000', 'health reports the championship schema');
 
 rollback;

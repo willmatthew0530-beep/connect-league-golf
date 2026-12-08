@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, ChevronRight, Flag, ListOrdered, Lock, Network, Plus, Scale, Settings2 } from "lucide-react";
+import { Archive, Award, CalendarDays, ChevronRight, Flag, ListOrdered, Lock, Network, Plus, Scale, Settings2 } from "lucide-react";
 import { ActionForm, Field, SelectField } from "@/components/admin-forms";
 import { BackLink, Notice, SEASON_STATUS } from "@/components/admin-nav";
 import { Card, CardHeader, EmptyState, PageHeader, TeamMark } from "@/components/ui";
@@ -18,7 +18,7 @@ const NEXT_STEP: Record<string, { status: string; label: string; detail: string 
   draft: { status: "scheduled", label: "Publish season", detail: "Needs all 8 teams. After publishing, partners are locked for the season and the rules are frozen." },
   scheduled: { status: "active", label: "Start the season", detail: "Marks the season as in play. Needs a complete, balanced regular-season schedule." },
   active: null,
-  playoffs: { status: "completed", label: "Complete season", detail: "After the championship match is final. The season moves to history and can't be reopened." },
+  playoffs: null,
   completed: null,
 };
 
@@ -38,7 +38,13 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
       <BackLink href="/admin/seasons">Seasons</BackLink>
       <PageHeader eyebrow={SEASON_STATUS[season.status]} title={season.name} description={`${teams.length} of ${TEAMS_PER_SEASON} teams · ${data.matches} matches scheduled`} />
 
-      {!isDraft && (
+      {season.status === "completed" && (
+        <Notice tone="warn">
+          <Lock className="mr-1.5 inline size-4 align-[-3px]" aria-hidden />
+          This season is archived. Its teams, matches, scores and standings are locked permanently.
+        </Notice>
+      )}
+      {!isDraft && season.status !== "completed" && (
         <Notice tone="info">
           <Lock className="mr-1.5 inline size-4 align-[-3px]" aria-hidden />
           This season is published, so partners are permanent. Team names can still be edited; results always stay with the team.
@@ -65,7 +71,7 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
                           <p className="text-sm text-muted">{t.players[0].firstName} {t.players[0].lastName} &amp; {t.players[1].firstName} {t.players[1].lastName}</p>
                         </div>
                       </div>
-                      <details className="group rounded-lg border border-line">
+                      {season.status !== "completed" && <details className="group rounded-lg border border-line">
                         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium text-forest-700">
                           <Settings2 className="size-4" aria-hidden />Edit team
                         </summary>
@@ -87,7 +93,7 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
                             <ActionForm action={deleteTeam} hidden={{ id: t.id }} submitLabel="Remove team" variant="danger" confirm={`Remove ${t.name} from ${season.name}?`} />
                           )}
                         </div>
-                      </details>
+                      </details>}
                     </li>
                   );
                 })}
@@ -129,6 +135,24 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
             </span>
             <ChevronRight className="size-5 text-muted" aria-hidden />
           </Link>
+          <Link href={`/admin/seasons/${season.id}/awards`} className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-4 hover:border-forest-600 sm:px-5">
+            <span className="flex size-10 items-center justify-center rounded-full bg-forest-900 text-gold-500"><Award className="size-5" aria-hidden /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-forest-900">Awards and Player of the Week</span>
+              <span className="block text-sm text-muted">Approve weekly picks and give the season awards</span>
+            </span>
+            <ChevronRight className="size-5 text-muted" aria-hidden />
+          </Link>
+          {(season.status === "playoffs" || season.status === "completed") && (
+            <Link href={`/admin/seasons/${season.id}/archive`} className="flex items-center gap-3 rounded-xl border border-gold-500/60 bg-gold-100/60 px-4 py-4 hover:border-gold-600 sm:px-5">
+              <span className="flex size-10 items-center justify-center rounded-full bg-forest-900 text-gold-500"><Archive className="size-5" aria-hidden /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-forest-900">{season.status === "completed" ? "Archived · start the next season" : "Archive the season"}</span>
+                <span className="block text-sm text-muted">{season.status === "completed" ? "Records are locked. Create next year's season from here." : "After the championship: lock the season and record the champion"}</span>
+              </span>
+              <ChevronRight className="size-5 text-muted" aria-hidden />
+            </Link>
+          )}
           {isDraft && teams.length < TEAMS_PER_SEASON && (
             <Card>
               <CardHeader title="Add a team" icon={<Plus className="size-4" />} />
@@ -174,7 +198,7 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
             </Card>
           )}
 
-          <Card>
+          {season.status !== "completed" && <Card>
             <CardHeader title="Season details" />
             <div className="space-y-5 px-4 py-4 sm:px-5">
               <ActionForm action={updateSeason} hidden={{ id: season.id }} submitLabel="Save season">
@@ -188,7 +212,7 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
                 <ActionForm action={deleteSeason} hidden={{ id: season.id }} submitLabel="Delete draft season" variant="danger" confirm={`Delete ${season.name} and its teams?`} />
               )}
             </div>
-          </Card>
+          </Card>}
         </div>
       </div>
     </>

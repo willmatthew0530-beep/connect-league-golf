@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, CheckCircle2, ChevronRight, Circle, Flag, ListOrdered, MapPin, Users } from "lucide-react";
+import { Award, CalendarDays, CheckCircle2, ChevronRight, Circle, Flag, ListOrdered, MapPin, Users } from "lucide-react";
 import { Card, CardHeader, PageHeader, StatTile } from "@/components/ui";
 import { getAdminOverview, getCurrentSeason } from "@/lib/data/league";
 
@@ -34,6 +34,8 @@ export default async function AdminPage() {
           { href: "/admin/seasons", icon: Flag, title: "Seasons and teams", detail: "Create seasons, name teams and pair partners" },
           { href: season ? `/admin/seasons/${season.id}/schedule` : "/admin/seasons", icon: CalendarDays, title: "Schedule", detail: "Generate the season, edit, postpone or cancel matches" },
           { href: "/admin/courses", icon: MapPin, title: "Courses", detail: "Scorecards, tees and ratings from verified sources" },
+          { href: "/admin/awards", icon: Award, title: "Award types", detail: "Add, rename or retire the league's annual awards" },
+          ...(season ? [{ href: `/admin/seasons/${season.id}/awards`, icon: Award, title: "Season awards", detail: "Player of the Week picks and this season's winners" }] : []),
         ].map(({ href, icon: Icon, title, detail }) => (
           <Link key={href} href={href} className="flex items-center gap-4 rounded-xl border border-line bg-white px-4 py-4 transition-colors hover:border-forest-600 sm:px-5">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-forest-900 text-gold-500"><Icon className="size-5" aria-hidden /></span>
