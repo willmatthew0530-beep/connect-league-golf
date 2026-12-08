@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { LeagueSource, ScorecardRow } from "./rows";
 
 const MATCH_COLS =
-  "id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, start_hole, tee_id, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin, team_a_confirmed_at, team_b_confirmed_at, handicap_snapshot";
+  "id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, start_hole, tee_id, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin, team_a_points, team_b_points, team_a_confirmed_at, team_b_confirmed_at, handicap_snapshot";
 const HOLE_COLS = "course_id, hole_number, par, stroke_index, yardage";
 
 // Reads league data as the signed-in user, so row-level security applies.
@@ -108,6 +108,13 @@ export async function supabaseSource(): Promise<LeagueSource> {
       ),
     matchEvents: (matchId) =>
       rows(db.from("match_events").select("id, match_id, kind, side, reason, details, actor_id, created_at").eq("match_id", matchId).order("created_at")),
+    playerRounds: () =>
+      rows(
+        db
+          .from("player_rounds")
+          .select("id, player_id, played_on, course_id, tee_id, start_hole, match_id, gross_score, hole_scores, course_handicap, net_score, notes")
+          .order("played_on", { ascending: false }),
+      ),
     playoffs: (seasonId) =>
       rows(db.from("playoffs").select("season_id, team_id, seed, round, match_id, advancement_status").eq("season_id", seasonId)),
     async memberCounts() {

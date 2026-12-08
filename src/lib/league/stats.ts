@@ -8,6 +8,7 @@ export interface Round {
   matchId: string;
   seasonId: string;
   date: string;
+  courseId?: string;
   teamId: string;
   opponentTeamId: string;
   result: Result;

@@ -1,7 +1,8 @@
 // Pure functions that turn league data into dashboard figures.
 // No database access here, so everything is unit-tested.
 
-import type { MatchSummary, PlayerSeasonStats, Season, StandingRow, Team } from "./types";
+import type { Leaderboard } from "./leaderboards";
+import type { MatchSummary, Season, StandingRow, Team } from "./types";
 
 const LEAGUE_TIME_ZONE = "America/Toronto";
 
@@ -85,44 +86,33 @@ export function recentResults(matches: MatchSummary[], limit = 4): MatchSummary[
 export interface Leader {
   label: string;
   value: string;
+  /** Team results (scramble) or an individual's own scores. */
+  basis: "team" | "individual";
   playerId?: string;
   teamId?: string;
   name: string;
 }
 
 /**
- * Category leaders. Returns only categories that have real results;
- * an empty list means nothing has been played yet.
+ * Category leaders. Team categories come from the standings; individual
+ * categories come only from individual scores (never scramble scores).
+ * Returns only categories that have real results.
  */
-export function leagueLeaders(
-  standings: StandingRow[],
-  stats: PlayerSeasonStats[],
-  playerNames: Map<string, string>,
-  minRounds = 1,
-): Leader[] {
+export function leagueLeaders(standings: StandingRow[], individual: Leaderboard[], playerNames: Map<string, string>): Leader[] {
   const leaders: Leader[] = [];
   const played = standings.filter((s) => s.matchesPlayed > 0);
-
-  const topPoints = [...played].sort((a, b) => b.points - a.points || b.differential - a.differential)[0];
-  if (topPoints) {
-    leaders.push({ label: "Most points", value: formatNumber(topPoints.points), teamId: topPoints.team.id, name: topPoints.team.name });
+  if (played.length) {
+    const top = played[0];
+    leaders.push({ label: "Most points", value: formatNumber(top.points), basis: "team", teamId: top.team.id, name: top.team.name });
+    const diff = [...played].sort((a, b) => b.holeDifferential - a.holeDifferential || a.rank - b.rank)[0];
+    leaders.push({ label: "Best hole differential", value: signed(diff.holeDifferential), basis: "team", teamId: diff.team.id, name: diff.team.name });
   }
-  const topDiff = [...played].sort((a, b) => b.differential - a.differential || b.points - a.points)[0];
-  if (topDiff) {
-    leaders.push({ label: "Best hole differential", value: signed(topDiff.differential), teamId: topDiff.team.id, name: topDiff.team.name });
-  }
-
-  const qualified = stats.filter((s) => s.roundsPlayed >= minRounds);
-  const lowAvg = qualified
-    .filter((s) => s.averageScore !== null)
-    .sort((a, b) => (a.averageScore as number) - (b.averageScore as number))[0];
-  if (lowAvg) {
-    leaders.push({ label: "Lowest scoring average", value: formatNumber(lowAvg.averageScore as number), playerId: lowAvg.playerId, name: playerNames.get(lowAvg.playerId) ?? "" });
-  }
-  const birdies = [...qualified].sort((a, b) => b.birdies - a.birdies)[0];
-  if (birdies && birdies.birdies > 0) {
-    leaders.push({ label: "Most birdies", value: String(birdies.birdies), playerId: birdies.playerId, name: playerNames.get(birdies.playerId) ?? "" });
-  }
+  const pick = (key: string, label: string, fmt: (n: number) => string) => {
+    const e = individual.find((b) => b.key === key)?.entries[0];
+    if (e) leaders.push({ label, value: fmt(e.value), basis: "individual", playerId: e.playerId, name: playerNames.get(e.playerId) ?? "" });
+  };
+  pick("avg_gross", "Lowest individual average", formatNumber);
+  pick("birdies", "Most individual birdies", String);
   return leaders;
 }
 
@@ -154,17 +144,6 @@ export function playersOfTheWeek(matches: MatchSummary[], teams: Team[]): Player
     return team ? { weekNumber: week, match: best.m, team, holesUp: best.up } : null;
   }
   return null;
-}
-
-/** Standings sorted for display: by rank if set, otherwise points, differential, then name. */
-export function sortStandings(rows: StandingRow[]): StandingRow[] {
-  return [...rows].sort(
-    (a, b) =>
-      (a.rank ?? Infinity) - (b.rank ?? Infinity) ||
-      b.points - a.points ||
-      b.differential - a.differential ||
-      a.team.name.localeCompare(b.team.name),
-  );
 }
 
 export function signed(n: number): string {

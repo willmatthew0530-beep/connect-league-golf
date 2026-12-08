@@ -3,7 +3,8 @@
 import type {
   MatchSummary, PlayerRef, PlayerSeasonStats, Season, StandingRow, Team,
 } from "@/lib/league/types";
-import type { CourseRow, MatchRow, PlayerRow, SeasonRow, StandingDbRow, StatsRow, TeamRow } from "./rows";
+import type { StandingLine, StandingsMatch } from "@/lib/league/standings";
+import type { CourseRow, MatchRow, PlayerRow, ScorecardRow, SeasonRow, StatsRow, TeamRow } from "./rows";
 
 const num = (v: number | string | null): number | null => (v === null ? null : Number(v));
 
@@ -59,26 +60,57 @@ export function toMatchSummaries(rows: MatchRow[], teams: Team[], courses: Cours
 }
 
 /**
- * Standings rows for every team in the season. Teams with no stored row yet
- * (nothing played) appear with zeros.
+ * Final regular-season matches in the shape the standings engine needs.
+ * Net totals come from the scorecard and only count complete 9-hole cards.
  */
-export function toStandings(rows: StandingDbRow[], teams: Team[]): StandingRow[] {
-  const byTeam = new Map(rows.map((r) => [r.team_id, r]));
-  return teams.map((team) => {
-    const r = byTeam.get(team.id);
-    return {
-      team,
-      matchesPlayed: r?.matches_played ?? 0,
-      wins: r?.wins ?? 0,
-      losses: r?.losses ?? 0,
-      ties: r?.ties ?? 0,
-      points: r ? Number(r.points) : 0,
-      differential: r?.match_differential ?? 0,
-      holesWon: r?.holes_won ?? 0,
-      rank: r?.current_rank ?? null,
-      seed: r?.current_seed ?? null,
-    };
-  });
+export function toStandingsMatches(rows: MatchRow[], cards: ScorecardRow[]): StandingsMatch[] {
+  const byMatch = new Map<string, ScorecardRow[]>();
+  for (const c of cards) if (c.hole_sequence <= 9) byMatch.set(c.match_id, [...(byMatch.get(c.match_id) ?? []), c]);
+  const total = (list: ScorecardRow[], side: "a" | "b") => {
+    const nets = list.map((c) => (side === "a" ? c.team_a_net : c.team_b_net));
+    return nets.length === 9 && nets.every((n) => n !== null) ? (nets as number[]).reduce((a, b) => a + b, 0) : null;
+  };
+  return rows
+    .filter((m) => m.stage === "regular" && m.status === "final")
+    .map((m) => {
+      const list = byMatch.get(m.id) ?? [];
+      return {
+        id: m.id,
+        round: m.week_number,
+        teamA: m.team_a_id,
+        teamB: m.team_b_id,
+        winner: m.winner_team_id,
+        aHolesWon: m.team_a_holes_won ?? 0,
+        bHolesWon: m.team_b_holes_won ?? 0,
+        aPoints: num(m.team_a_points ?? null),
+        bPoints: num(m.team_b_points ?? null),
+        aNet: total(list, "a"),
+        bNet: total(list, "b"),
+      };
+    });
+}
+
+/** Standings rows in display order. */
+export function toStandingRows(lines: StandingLine[], teams: Team[]): StandingRow[] {
+  const team = new Map(teams.map((t) => [t.id, t]));
+  return lines
+    .filter((l) => team.has(l.teamId))
+    .map((l) => ({
+      team: team.get(l.teamId) as Team,
+      matchesPlayed: l.matchesPlayed,
+      wins: l.wins,
+      losses: l.losses,
+      ties: l.ties,
+      points: l.points,
+      holesWon: l.holesWon,
+      holesLost: l.holesLost,
+      holeDifferential: l.holeDifferential,
+      matchDifferential: l.matchDifferential,
+      netAverage: l.netAverage,
+      rank: l.rank,
+      tied: l.tied,
+      decidedBy: l.decidedBy,
+    }));
 }
 
 export function toStats(r: StatsRow): PlayerSeasonStats {

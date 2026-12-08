@@ -51,45 +51,105 @@ export function MatchCard({ match, highlightTeamId }: { match: MatchSummary; hig
   );
 }
 
-/** Standings table. compact hides secondary columns for the dashboard. */
+function Diff({ n }: { n: number }) {
+  return <span className={n > 0 ? "text-win" : n < 0 ? "text-loss" : "text-muted"}>{signed(n)}</span>;
+}
+
+function RankBadge({ row }: { row: StandingRow }) {
+  const leader = row.rank === 1 && row.matchesPlayed > 0 && !row.tied;
+  return (
+    <span
+      title={row.tied && row.matchesPlayed > 0 ? "Still tied after every tiebreaker" : undefined}
+      className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold ${leader ? "bg-gold-500 text-forest-950" : "text-muted"}`}
+    >
+      {row.tied && row.matchesPlayed > 0 ? `T${row.rank}` : row.rank}
+    </span>
+  );
+}
+
+const th = "px-1.5 py-2 text-center font-semibold sm:px-2";
+
+/**
+ * Standings table. The full table shows every column; compact keeps the
+ * essentials for the dashboard.
+ */
 export function StandingsTable({ rows, compact = false, highlightTeamId }: { rows: StandingRow[]; compact?: boolean; highlightTeamId?: string | null }) {
+  const pts = (n: number) => (n % 1 === 0 ? n : n.toFixed(1));
+  if (compact) {
+    return (
+      <div className="overflow-x-auto">
+        <table className="tabular w-full text-sm">
+          <thead>
+            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
+              <th scope="col" className="w-10 py-2 pl-4 pr-1 font-semibold sm:pl-5">#</th>
+              <th scope="col" className="py-2 pr-2 font-semibold">Team</th>
+              <th scope="col" className={th} title="Matches played">MP</th>
+              <th scope="col" className={th} title="Wins-losses-ties">W-L-T</th>
+              <th scope="col" className={th} title="Hole differential">+/-</th>
+              <th scope="col" className="py-2 pl-2 pr-4 text-right font-semibold sm:pr-5" title="Points">Pts</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.team.id} className={`border-b border-line last:border-0 ${highlightTeamId === r.team.id ? "bg-gold-100/50" : ""}`}>
+                <td className="py-2.5 pl-4 pr-1 sm:pl-5"><RankBadge row={r} /></td>
+                <td className="py-2.5 pr-2">
+                  <Link href={`/teams/${r.team.id}`} className="block truncate font-medium text-ink hover:text-forest-700">{r.team.name}</Link>
+                </td>
+                <td className="px-2 py-2.5 text-center text-muted">{r.matchesPlayed}</td>
+                <td className="px-2 py-2.5 text-center">{r.wins}-{r.losses}-{r.ties}</td>
+                <td className="px-2 py-2.5 text-center"><Diff n={r.holeDifferential} /></td>
+                <td className="py-2.5 pl-2 pr-4 text-right font-semibold text-forest-900 sm:pr-5">{pts(r.points)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
   return (
     <div className="overflow-x-auto">
-      <table className="tabular w-full text-sm">
+      <table className="tabular w-full min-w-[600px] text-sm sm:min-w-[720px]">
         <thead>
           <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
-            <th scope="col" className="w-10 py-2 pl-4 pr-1 font-semibold sm:pl-5">#</th>
-            <th scope="col" className="py-2 pr-2 font-semibold">Team</th>
-            <th scope="col" className="px-2 py-2 text-center font-semibold" title="Matches played">MP</th>
-            <th scope="col" className="px-2 py-2 text-center font-semibold" title="Wins-losses-halved">W-L-H</th>
-            {!compact && <th scope="col" className="hidden px-2 py-2 text-center font-semibold sm:table-cell" title="Holes won">HW</th>}
-            <th scope="col" className="px-2 py-2 text-center font-semibold" title="Hole differential">+/-</th>
-            <th scope="col" className="py-2 pl-2 pr-4 text-right font-semibold sm:pr-5" title="Points">Pts</th>
+            <th scope="col" className="sticky left-0 z-10 w-12 bg-white py-2 pl-4 pr-1 font-semibold sm:pl-5">#</th>
+            <th scope="col" className="sticky left-12 z-10 bg-white py-2 pr-2 font-semibold">Team</th>
+            <th scope="col" className={th} title="Matches played">MP</th>
+            <th scope="col" className={th} title="Wins">W</th>
+            <th scope="col" className={th} title="Losses">L</th>
+            <th scope="col" className={th} title="Ties">T</th>
+            <th scope="col" className={`${th} text-forest-900`} title="Points">Pts</th>
+            <th scope="col" className={th} title="Holes won">HW</th>
+            <th scope="col" className={th} title="Holes lost">HL</th>
+            <th scope="col" className={th} title="Hole differential: holes won minus holes lost">Hole +/-</th>
+            <th scope="col" className="py-2 pl-2 pr-4 text-center font-semibold sm:pr-5" title="Match differential: wins minus losses">Match +/-</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map((r, i) => {
-            const pos = r.rank ?? i + 1;
+          {rows.map((r) => {
             const mine = highlightTeamId === r.team.id;
+            const bg = mine ? "bg-gold-100" : "bg-white";
             return (
-              <tr key={r.team.id} className={`border-b border-line last:border-0 ${mine ? "bg-gold-100/50" : ""}`}>
-                <td className="py-2.5 pl-4 pr-1 sm:pl-5">
-                  <span className={`inline-flex size-6 items-center justify-center rounded-full text-xs font-semibold ${pos === 1 && r.matchesPlayed > 0 ? "bg-gold-500 text-forest-950" : "text-muted"}`}>{pos}</span>
-                </td>
-                <td className="py-2.5 pr-2">
+              <tr key={r.team.id} className={`border-b border-line last:border-0 ${mine ? "bg-gold-100" : ""}`}>
+                <td className={`sticky left-0 z-10 py-2.5 pl-4 pr-1 sm:pl-5 ${bg}`}><RankBadge row={r} /></td>
+                <td className={`sticky left-12 z-10 py-2.5 pr-2 ${bg}`}>
                   <Link href={`/teams/${r.team.id}`} className="flex min-w-0 items-center gap-2.5">
-                    {!compact && <TeamMark name={r.team.name} size="sm" />}
+                    <span className="hidden sm:block"><TeamMark name={r.team.name} size="sm" /></span>
                     <span className="min-w-0">
-                      <span className="block truncate font-medium text-ink">{r.team.name}</span>
-                      {!compact && <span className="block truncate text-xs text-muted">{teamPlayersLabel(r.team)}</span>}
+                      <span className="block max-w-[7.5rem] truncate font-medium text-ink sm:max-w-[11rem]">{r.team.name}</span>
+                      <span className="hidden max-w-[11rem] truncate text-xs text-muted sm:block">{teamPlayersLabel(r.team)}</span>
                     </span>
                   </Link>
                 </td>
                 <td className="px-2 py-2.5 text-center text-muted">{r.matchesPlayed}</td>
-                <td className="px-2 py-2.5 text-center">{r.wins}-{r.losses}-{r.ties}</td>
-                {!compact && <td className="hidden px-2 py-2.5 text-center text-muted sm:table-cell">{r.holesWon}</td>}
-                <td className={`px-2 py-2.5 text-center ${r.differential > 0 ? "text-win" : r.differential < 0 ? "text-loss" : "text-muted"}`}>{signed(r.differential)}</td>
-                <td className="py-2.5 pl-2 pr-4 text-right font-semibold text-forest-900 sm:pr-5">{r.points % 1 === 0 ? r.points : r.points.toFixed(1)}</td>
+                <td className="px-2 py-2.5 text-center">{r.wins}</td>
+                <td className="px-2 py-2.5 text-center">{r.losses}</td>
+                <td className="px-2 py-2.5 text-center">{r.ties}</td>
+                <td className="px-2 py-2.5 text-center font-semibold text-forest-900">{pts(r.points)}</td>
+                <td className="px-2 py-2.5 text-center text-muted">{r.holesWon}</td>
+                <td className="px-2 py-2.5 text-center text-muted">{r.holesLost}</td>
+                <td className="px-2 py-2.5 text-center"><Diff n={r.holeDifferential} /></td>
+                <td className="py-2.5 pl-2 pr-4 text-center sm:pr-5"><Diff n={r.matchDifferential} /></td>
               </tr>
             );
           })}

@@ -1,13 +1,17 @@
 import "server-only";
 import { cache } from "react";
-import { pickCurrentSeason, sortStandings } from "@/lib/league/dashboard";
+import { pickCurrentSeason } from "@/lib/league/dashboard";
 import { handicapSettings, type HandicapSettings } from "@/lib/league/handicap";
 import { strokesOnHole } from "@/lib/league/match-play";
 import { EMPTY_LINE, headToHead, partnershipKey, resultFor, statLine, type Round } from "@/lib/league/stats";
+import {
+  handicapLeaderboards, individualLeaderboards, individualLine, matchLeaderboards, winPercentage, type IndexPoint, type IndividualRound,
+} from "@/lib/league/leaderboards";
 import type {
-  AdminOverview, AdminPlayer, AdminPlayerDetail, AdminSchedule, AdminSeason, CourseInfo, HandicapScore, MatchDetail, MatchEvent, MatchHandicapSnapshot, PlayerProfile, PlayerSummary, PlayoffEntry, Season, Team, TeamProfile, Viewer,
+  AdminOverview, AdminPlayer, IndividualRoundView, StatisticsView, AdminPlayerDetail, AdminSchedule, AdminSeason, CourseInfo, HandicapScore, MatchDetail, MatchEvent, MatchHandicapSnapshot, PlayerProfile, PlayerSummary, PlayoffEntry, Season, Team, TeamProfile, Viewer,
 } from "@/lib/league/types";
-import { toMatchSummaries, toSeason, toStandings, toStats, toTeams } from "./mappers";
+import { computeStandings, standingsProgression, standingsRules, type StandingsRules } from "@/lib/league/standings";
+import { toMatchSummaries, toSeason, toStandingRows, toStandingsMatches, toTeams } from "./mappers";
 import type { LeagueSource } from "./rows";
 import { sampleMode, sampleSource } from "./sample-source";
 import { supabaseSource } from "./supabase-source";
@@ -59,26 +63,44 @@ export const getCurrentSeason = cache(async (): Promise<Season | null> => pickCu
 const getPlayerRows = cache(async () => (await getSource()).players());
 const getCourseRows = cache(async () => (await getSource()).courses());
 
+export const getStandingsRules = cache(async (seasonId: string): Promise<StandingsRules> => {
+  const row = (await getSeasonRows()).find((s) => s.id === seasonId);
+  return standingsRules(row?.config);
+});
+
+/**
+ * A season's teams, matches and standings. Standings are worked out from the
+ * final regular-season matches on every request, so they change the moment a
+ * result is confirmed.
+ */
 export const getSeasonData = cache(async (seasonId: string) => {
   const src = await getSource();
-  const [teamRows, players, courses, matchRows, standingRows] = await Promise.all([
+  const [teamRows, players, courses, matchRows, rules] = await Promise.all([
     src.teams(seasonId),
     getPlayerRows(),
     getCourseRows(),
     src.matches(seasonId),
-    src.standings(seasonId),
+    getStandingsRules(seasonId),
   ]);
   const teams = toTeams(teamRows, players);
+  const finals = matchRows.filter((m) => m.stage === "regular" && m.status === "final");
+  const cards = await src.scorecardsFor(finals.map((m) => m.id));
+  const results = toStandingsMatches(finals, cards);
+  const nameOf = (id: string) => teams.find((t) => t.id === id)?.name ?? "";
+  const ids = teams.map((t) => t.id);
+  const { lines, unresolved } = computeStandings(ids, results, rules, nameOf);
   return {
     teams,
     matches: toMatchSummaries(matchRows, teams, courses),
-    standings: sortStandings(toStandings(standingRows, teams)),
+    standings: toStandingRows(lines, teams),
+    standingsInfo: {
+      rules,
+      unresolved,
+      progression: standingsProgression(ids, results, rules, nameOf),
+    },
   };
 });
 
-export const getSeasonStats = cache(async (seasonId: string) => {
-  return (await (await getSource()).stats({ seasonId })).map(toStats);
-});
 
 export const getMatchDetail = cache(async (matchId: string): Promise<MatchDetail | null> => {
   if (!/^[0-9a-f-]{36}$/i.test(matchId)) return null;
@@ -168,7 +190,7 @@ export const getLeagueHistory = cache(async () => {
           .sort((a, b) => a.hole_sequence - b.hole_sequence)
           .map((c) => ({ gross: isA ? c.team_a_gross : c.team_b_gross, par: par.get(`${m.course_id}:${c.course_hole_number}`) ?? null }));
         return {
-          matchId: m.id, seasonId: m.season_id, date: m.match_date, teamId,
+          matchId: m.id, seasonId: m.season_id, date: m.match_date, courseId: m.course_id, teamId,
           opponentTeamId: isA ? m.team_b_id : m.team_a_id, result: resultFor(teamId, m.winner_team_id), holes: holesPlayed,
         };
       });
@@ -184,7 +206,9 @@ export const getLeagueHistory = cache(async () => {
 export const getPlayerProfile = cache(async (playerId: string): Promise<PlayerProfile | null> => {
   if (!/^[0-9a-f-]{36}$/i.test(playerId)) return null;
   const src = await getSource();
-  const [players, list, handicaps, history] = await Promise.all([getPlayerRows(), getPlayers(), src.handicaps(playerId), getLeagueHistory()]);
+  const [players, list, handicaps, history, allRounds, holes] = await Promise.all([
+    getPlayerRows(), getPlayers(), src.handicaps(playerId), getLeagueHistory(), getIndividualRounds(), src.allHoles(),
+  ]);
   const row = players.find((p) => p.id === playerId);
   const summary = list.find((p) => p.id === playerId);
   if (!row || !summary) return null;
@@ -195,6 +219,11 @@ export const getPlayerProfile = cache(async (playerId: string): Promise<PlayerPr
     .filter((t) => t.players.some((p) => p.id === playerId))
     .map((t) => ({ team: t, seasonId: history.seasonOf.get(t.id) as string }))
     .sort((a, b) => (start.get(b.seasonId) ?? "").localeCompare(start.get(a.seasonId) ?? ""));
+  const own = allRounds.filter((r) => r.playerId === playerId);
+  const par = new Map(holes.map((h) => [`${h.course_id}:${h.hole_number}`, h.par]));
+  const asInd = (r: IndividualRoundView): IndividualRound => ({
+    id: r.id, playerId: r.playerId, date: r.date, courseId: r.courseId, gross: r.gross, net: r.net, holes: roundHoles(r, par),
+  });
   const seasons = myTeams.map(({ team, seasonId }) => ({
     seasonId,
     seasonName: name.get(seasonId) ?? "Season",
@@ -207,6 +236,13 @@ export const getPlayerProfile = cache(async (playerId: string): Promise<PlayerPr
     handicapHistory: handicaps.map((h) => ({ index: Number(h.handicap_index), effectiveDate: h.effective_date, source: h.source, reference: h.source_reference })),
     seasons,
     career: myTeams.length ? statLine(myTeams.flatMap(({ team }) => history.roundsFor(team.id))) : EMPTY_LINE,
+    individual: {
+      seasons: history.seasons
+        .map((s) => ({ seasonId: s.id, seasonName: s.name, line: individualLine(own.filter((r) => r.date >= s.startDate && r.date <= s.endDate).map(asInd)) }))
+        .filter((s) => s.line.rounds > 0),
+      career: individualLine(own.map(asInd)),
+      rounds: own,
+    },
   };
 });
 
@@ -253,7 +289,7 @@ export const getTeamProfile = cache(async (teamId: string): Promise<TeamProfile 
     team,
     season,
     standing,
-    rankLabel: standing && played ? `${standing.rank ?? standingIndex + 1} of ${standings.length}` : null,
+    rankLabel: standing && played ? `${standing.tied ? "T" : ""}${standing.rank} of ${standings.length}` : null,
     players: teamPlayers,
     combinedHandicapIndex: hcps.length === 2 && hcps.every((h) => h !== null) ? Math.round(((hcps[0] as number) + (hcps[1] as number)) * 10) / 10 : null,
     line: statLine(history.roundsFor(team.id)),
@@ -410,6 +446,162 @@ export const getHandicapScores = cache(async (playerId: string): Promise<Handica
     id: s.id, playedOn: s.played_on, courseName: s.course_name, teeName: s.tee_name, adjustedGross: s.adjusted_gross_score,
     courseRating: Number(s.course_rating), slopeRating: s.slope_rating, pcc: s.pcc, differential: Number(s.score_differential), source: s.source,
   }));
+});
+
+// ---------------------------------------------------------------------------
+// Individual rounds and statistics
+// ---------------------------------------------------------------------------
+
+export const getIndividualRounds = cache(async (): Promise<IndividualRoundView[]> => {
+  const src = await getSource();
+  const [rows, players, courses] = await Promise.all([src.playerRounds(), getPlayerRows(), getCourseRows()]);
+  const player = new Map(players.map((p) => [p.id, `${p.first_name} ${p.last_name}`]));
+  const course = new Map(courses.map((c) => [c.id, c.name]));
+  return rows
+    .map((r) => ({
+      id: r.id, playerId: r.player_id, playerName: player.get(r.player_id) ?? "Unknown player", date: r.played_on,
+      courseId: r.course_id, courseName: course.get(r.course_id) ?? "Course", startHole: r.start_hole,
+      gross: r.gross_score, net: r.net_score, courseHandicap: r.course_handicap, holeScores: r.hole_scores, notes: r.notes,
+    }))
+    .sort((a, b) => b.date.localeCompare(a.date));
+});
+
+/** Par for each hole of an individual round, in playing order (wrapping 18 to 1). */
+function roundHoles(r: IndividualRoundView, par: Map<string, number>): IndividualRound["holes"] {
+  if (!r.holeScores) return null;
+  return r.holeScores.map((gross, i) => ({ gross, par: par.get(`${r.courseId}:${((r.startHole - 1 + i) % 18) + 1}`) ?? null }));
+}
+
+export interface StatisticsQuery { season?: string; player?: string; team?: string; course?: string }
+
+const UUID = /^[0-9a-f-]{36}$/i;
+
+/**
+ * Everything the statistics page shows, for the chosen filters. Team results
+ * come from final scramble matches; individual scoring only from individual
+ * rounds; handicaps from the index history.
+ */
+export const getStatistics = cache(async (q: StatisticsQuery): Promise<StatisticsView> => {
+  const src = await getSource();
+  const [history, current, playerRows, courses, rounds, handicapRows, holes] = await Promise.all([
+    getLeagueHistory(), getCurrentSeason(), getPlayerRows(), getCourseRows(), getIndividualRounds(), src.allHandicaps(), src.allHoles(),
+  ]);
+  const seasons = history.seasons;
+  const season = q.season === "all" ? null : seasons.find((s) => s.id === q.season) ?? current ?? seasons[0] ?? null;
+  const courseId = q.course && courses.some((c) => c.id === q.course) ? q.course : null;
+  const today = new Date().toISOString().slice(0, 10);
+  const period = season ? { start: season.startDate, end: season.endDate < today || today < season.startDate ? season.endDate : today } : { start: "1900-01-01", end: [today, ...seasons.map((x) => x.endDate)].sort().at(-1) as string };
+  const playerName = new Map(playerRows.map((p) => [p.id, `${p.first_name} ${p.last_name}`]));
+  const nameOf = (id: string) => playerName.get(id) ?? "";
+
+  // Teams in scope: this season's teams, or every partnership across seasons.
+  const start = new Map(seasons.map((s) => [s.id, s.startDate]));
+  const inSeason = season ? history.teams.filter((t) => history.seasonOf.get(t.id) === season.id) : history.teams;
+  const groups = new Map<string, Team[]>();
+  for (const t of inSeason) {
+    const k = history.keyOf.get(t.id) as string;
+    groups.set(k, [...(groups.get(k) ?? []), t]);
+  }
+  const latest = (ts: Team[]) => [...ts].sort((a, b) => (start.get(history.seasonOf.get(b.id) as string) ?? "").localeCompare(start.get(history.seasonOf.get(a.id) as string) ?? ""))[0];
+  const teamGroups = [...groups.values()].map((ts) => ({ team: latest(ts), ids: ts.map((t) => t.id) })).sort((a, b) => a.team.name.localeCompare(b.team.name));
+
+  const roundsIn = (teamIds: string[]): Round[] =>
+    teamIds.flatMap((id) => history.roundsFor(id)).filter((r) => !courseId || r.courseId === courseId);
+
+  const teamResults = teamGroups.map(({ team, ids }) => {
+    const line = statLine(roundsIn(ids));
+    return { teamId: team.id, name: team.name, line, winPct: winPercentage(line) };
+  });
+
+  // Players in scope and their team scramble records.
+  const scopePlayers = season
+    ? [...new Set(inSeason.flatMap((t) => t.players.map((p) => p.id)))]
+    : playerRows.filter((p) => p.is_active || history.teams.some((t) => t.players.some((x) => x.id === p.id))).map((p) => p.id);
+  const teamsOf = (playerId: string) => inSeason.filter((t) => t.players.some((p) => p.id === playerId)).map((t) => t.id);
+  const playerTeamLine = (playerId: string) => statLine(roundsIn(teamsOf(playerId)));
+  const records = scopePlayers.map((playerId) => {
+    const l = playerTeamLine(playerId);
+    return { playerId, wins: l.wins, losses: l.losses, ties: l.ties };
+  });
+
+  // Individual rounds in scope.
+  const par = new Map(holes.map((h) => [`${h.course_id}:${h.hole_number}`, h.par]));
+  const scopedRounds = rounds.filter((r) => r.date >= period.start && r.date <= period.end && (!courseId || r.courseId === courseId));
+  const asIndividual = (r: IndividualRoundView): IndividualRound => ({
+    id: r.id, playerId: r.playerId, date: r.date, courseId: r.courseId, gross: r.gross, net: r.net, holes: roundHoles(r, par),
+  });
+
+  // Handicap histories.
+  const histories = new Map<string, IndexPoint[]>();
+  for (const h of handicapRows) {
+    if (!scopePlayers.includes(h.player_id)) continue;
+    histories.set(h.player_id, [...(histories.get(h.player_id) ?? []), { index: Number(h.handicap_index), date: h.effective_date }]);
+  }
+
+  // Focus: one player, or one team's two players.
+  const focusTeam = q.team && UUID.test(q.team) ? history.teams.find((t) => t.id === q.team) ?? null : null;
+  const focusTeamIds = focusTeam ? teamGroups.find((g) => g.ids.includes(focusTeam.id) || history.keyOf.get(g.team.id) === history.keyOf.get(focusTeam.id))?.ids ?? [] : [];
+  const focusPlayerId = q.player && playerName.has(q.player) ? q.player : null;
+  const focusIds = focusPlayerId ? [focusPlayerId] : focusTeam ? focusTeam.players.map((p) => p.id) : [];
+  const focus = focusIds.length
+    ? {
+        title: focusPlayerId ? nameOf(focusPlayerId) : (focusTeam as Team).name,
+        players: focusIds.map((playerId) => ({
+          playerId,
+          name: nameOf(playerId),
+          individual: individualLine(scopedRounds.filter((r) => r.playerId === playerId).map(asIndividual)),
+          team: playerTeamLine(playerId),
+        })),
+        team: focusTeam && !focusPlayerId ? statLine(roundsIn(focusTeamIds)) : null,
+      }
+    : null;
+
+  const handicapSeries = focusIds.map((playerId) => {
+    const all = (histories.get(playerId) ?? []).sort((a, b) => a.date.localeCompare(b.date));
+    const before = all.filter((h) => h.date <= period.start).at(-1);
+    const during = all.filter((h) => h.date > period.start && h.date <= period.end);
+    return { playerId, name: nameOf(playerId), points: [...(before ? [before] : []), ...during] };
+  });
+
+  let progression: StatisticsView["progression"] = null;
+  if (season) {
+    const { standingsInfo, teams } = await getSeasonData(season.id);
+    if (standingsInfo.progression.length) {
+      progression = {
+        rounds: standingsInfo.progression.map((p) => p.round),
+        teams: [...teams].sort((a, b) => a.name.localeCompare(b.name)).map((t) => ({
+          teamId: t.id, name: t.name, ranks: standingsInfo.progression.map((p) => p.ranks.get(t.id) as number),
+        })),
+      };
+    }
+  }
+
+  const optionPlayers = scopePlayers
+    .map((id) => playerRows.find((p) => p.id === id))
+    .filter((p): p is NonNullable<typeof p> => Boolean(p))
+    .map((p) => ({ id: p.id, firstName: p.first_name, lastName: p.last_name }))
+    .sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName));
+
+  return {
+    scope: { seasonId: season?.id ?? null, playerId: focusPlayerId, teamId: focusTeam && !focusPlayerId ? focusTeam.id : null, courseId },
+    seasons,
+    season,
+    options: {
+      players: optionPlayers,
+      teams: teamGroups.map((g) => ({ id: g.team.id, name: g.team.name, playerIds: g.team.players.map((p) => p.id) })),
+      courses: courses.map((c) => ({ id: c.id, name: c.name })),
+    },
+    period,
+    teamResults,
+    progression,
+    individualBoards: individualLeaderboards(scopedRounds.map(asIndividual), nameOf),
+    matchBoards: matchLeaderboards(records, nameOf),
+    handicapBoards: handicapLeaderboards(histories, period, nameOf),
+    handicapSeries,
+    focus,
+    rounds: focusIds.length ? scopedRounds.filter((r) => focusIds.includes(r.playerId)) : scopedRounds.slice(0, 12),
+    playerNames: Object.fromEntries(scopePlayers.map((id) => [id, nameOf(id)])),
+  };
 });
 
 export const isSampleData = () => sampleMode() !== null;

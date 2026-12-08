@@ -55,13 +55,13 @@ export default async function TeamPage({ params }: PageProps<"/teams/[id]">) {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Ranking" value={t.rankLabel ?? "–"} hint={t.rankLabel ? "Regular season" : "After the first results"} />
-        <StatTile label="Points" value={s ? formatNumber(s.points) : 0} hint={s ? `${signed(s.differential)} hole differential` : undefined} />
+        <StatTile label="Points" value={s ? formatNumber(s.points) : 0} hint={s ? `${signed(s.holeDifferential)} hole differential` : undefined} />
         <StatTile label="Record" value={`${t.line.wins}-${t.line.losses}-${t.line.ties}`} hint="Wins-losses-ties" />
         <StatTile label="Combined handicap" value={t.combinedHandicapIndex === null ? "–" : formatHandicap(t.combinedHandicapIndex)} hint="Sum of both indexes" />
       </div>
 
       <Card>
-        <CardHeader title="Scoring" />
+        <CardHeader title="Team scramble scoring" />
         <StatLineTable
           rows={[
             { key: t.season.id, label: t.season.name, line: t.line },

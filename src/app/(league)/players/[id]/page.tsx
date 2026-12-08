@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
-import { StatLineTable } from "@/components/stats";
+import { IndividualLineTable, StatLineTable } from "@/components/stats";
 import { Avatar, Card, CardHeader, EmptyState, formatHandicap, StatTile, TeamMark } from "@/components/ui";
 import { getPlayerProfile } from "@/lib/data/league";
 import { formatMatchDate, formatNumber } from "@/lib/league/dashboard";
@@ -17,6 +17,7 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
   if (!p) notFound();
   const current = p.seasons[0];
   const line = current?.line ?? EMPTY_LINE;
+  const ind = p.individual.career;
 
   return (
     <div className="space-y-5">
@@ -41,13 +42,13 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatTile label="Handicap index" value={formatHandicap(p.currentHandicapIndex)} hint={p.previousHandicapIndex !== null ? `Previously ${formatHandicap(p.previousHandicapIndex)}` : "As recorded by the commissioner"} />
-        <StatTile label="Record" value={`${line.wins}-${line.losses}-${line.ties}`} hint={`${line.matchesPlayed} matches · W-L-T`} />
-        <StatTile label="9-hole average" value={line.averageScore === null ? "–" : formatNumber(line.averageScore)} hint={`Low ${line.lowestScore ?? "–"}`} />
-        <StatTile label="Birdies · Pars" value={`${line.birdies} · ${line.pars}`} hint={current?.seasonName ?? "This season"} />
+        <StatTile label="Team record" value={`${line.wins}-${line.losses}-${line.ties}`} hint={`${current?.seasonName ?? "This season"} · scramble`} />
+        <StatTile label="Individual average" value={ind.averageGross === null ? "–" : formatNumber(ind.averageGross)} hint={ind.rounds ? `${ind.rounds} rounds · own ball, 9 holes` : "No individual scores yet"} />
+        <StatTile label="Individual low" value={ind.lowGross ?? "–"} hint={ind.averageNet !== null ? `Avg net ${formatNumber(ind.averageNet)}` : "9-hole gross"} />
       </div>
 
       <Card>
-        <CardHeader title="Season and career statistics" />
+        <CardHeader title="Team scramble results" />
         {p.seasons.length === 0 ? (
           <EmptyState title="No seasons yet">Statistics start with this player&apos;s first match.</EmptyState>
         ) : (
@@ -63,8 +64,39 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
           />
         )}
         <p className="border-t border-line px-4 py-2.5 text-xs text-muted sm:px-5">
-          Scramble scores are team scores, so these are the team&apos;s results in the matches this player played. Averages use complete 9-hole cards only.
+          These are team results: in a 2-player scramble every score belongs to the team, so both partners share them. They are never counted as this player&apos;s own scores. Averages use complete 9-hole cards only.
         </p>
+      </Card>
+
+      <Card>
+        <CardHeader title="Individual scoring" href={`/stats?player=${p.id}`} linkLabel="More stats" />
+        {p.individual.rounds.length === 0 ? (
+          <EmptyState title="No individual scores yet">Individual statistics come only from {p.firstName}&apos;s own 9-hole scores, entered by the commissioner. Scramble scores are never used.</EmptyState>
+        ) : (
+          <>
+            <IndividualLineTable
+              rows={[
+                ...p.individual.seasons.map((s) => ({ key: s.seasonId, label: s.seasonName, line: s.line })),
+                { key: "career", label: "Career", line: p.individual.career, emphasis: true },
+              ]}
+            />
+            <ul className="divide-y divide-line border-t border-line">
+              {p.individual.rounds.slice(0, 5).map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5">
+                  <span className="min-w-0">
+                    <span className="block font-medium">{formatMatchDate(r.date, { year: true })}</span>
+                    <span className="block truncate text-xs text-muted">{r.courseName} · {r.startHole === 1 ? "Front 9" : r.startHole === 10 ? "Back 9" : `From hole ${r.startHole}`}</span>
+                  </span>
+                  <span className="tabular text-right">
+                    <span className="block font-display text-xl text-forest-900">{r.gross}</span>
+                    {r.net !== null && <span className="block text-xs text-muted">net {r.net}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p className="border-t border-line px-4 py-2.5 text-xs text-muted sm:px-5">Birdies and pars count only from rounds entered hole by hole.</p>
       </Card>
 
       <Card>

@@ -1,3 +1,4 @@
+import { individualLeaderboards } from "./leaderboards";
 import { describe, expect, it } from "vitest";
 import {
   formatMatchDate,
@@ -9,10 +10,9 @@ import {
   playersOfTheWeek,
   recentResults,
   seasonProgress,
-  sortStandings,
   upcomingMatches,
 } from "./dashboard";
-import type { MatchSummary, PlayerSeasonStats, Season, StandingRow, Team } from "./types";
+import type { MatchSummary, Season, StandingRow, Team } from "./types";
 
 // Test fixtures only.
 const team = (id: string, name: string): Team => ({
@@ -147,41 +147,30 @@ describe("playersOfTheWeek", () => {
 });
 
 describe("leagueLeaders", () => {
-  const row = (t: Team, mp: number, pts: number, diff: number): StandingRow => ({
-    team: t, matchesPlayed: mp, wins: 0, losses: 0, ties: 0, points: pts, differential: diff, holesWon: 0, rank: null, seed: null,
-  });
-  const stat = (playerId: string, rounds: number, avg: number | null, birdies: number): PlayerSeasonStats => ({
-    playerId, seasonId: "s1", roundsPlayed: rounds, averageScore: avg, lowestScore: null, birdies, pars: 0, wins: 0, losses: 0, ties: 0,
+  const row = (t: Team, mp: number, pts: number, diff: number, rank: number): StandingRow => ({
+    team: t, matchesPlayed: mp, wins: 0, losses: 0, ties: 0, points: pts, holesWon: 0, holesLost: 0, holeDifferential: diff,
+    matchDifferential: 0, netAverage: null, rank, tied: false, decidedBy: null,
   });
   const names = new Map([["p1", "Pat"], ["p2", "Sam"]]);
 
   it("is empty before anything is played", () => {
-    expect(leagueLeaders([row(T1, 0, 0, 0)], [stat("p1", 0, null, 0)], names)).toEqual([]);
+    expect(leagueLeaders([row(T1, 0, 0, 0, 1)], individualLeaderboards([], (id) => id), names)).toEqual([]);
   });
-  it("finds leaders in each category", () => {
-    const leaders = leagueLeaders(
-      [row(T1, 2, 4, 3), row(T2, 2, 4, 6), row(T3, 2, 2, -1)],
-      [stat("p1", 2, 34.5, 3), stat("p2", 2, 33, 5)],
-      names,
+  it("takes team leaders from standings and individual leaders only from individual scores", () => {
+    const boards = individualLeaderboards(
+      [
+        { id: "r1", playerId: "p1", date: "2027-05-06", courseId: "c", gross: 40, net: null, holes: null },
+        { id: "r2", playerId: "p2", date: "2027-05-06", courseId: "c", gross: 38, net: null, holes: [{ gross: 3, par: 4 }] },
+      ],
+      (id) => id,
     );
-    expect(leaders.map((l) => [l.label, l.name, l.value])).toEqual([
-      ["Most points", "Bravo", "4"],
-      ["Best hole differential", "Bravo", "+6"],
-      ["Lowest scoring average", "Sam", "33"],
-      ["Most birdies", "Sam", "5"],
+    const leaders = leagueLeaders([row(T2, 2, 4, 3, 1), row(T1, 2, 4, 6, 2), row(T3, 2, 2, -1, 3)], boards, names);
+    expect(leaders.map((l) => [l.label, l.name, l.value, l.basis])).toEqual([
+      ["Most points", "Bravo", "4", "team"],
+      ["Best hole differential", "Alpha", "+6", "team"],
+      ["Lowest individual average", "Sam", "38", "individual"],
+      ["Most individual birdies", "Sam", "1", "individual"],
     ]);
-  });
-});
-
-describe("sortStandings", () => {
-  it("uses rank first, then points, differential and name", () => {
-    const r = (t: Team, rank: number | null, pts: number, diff: number): StandingRow => ({
-      team: t, matchesPlayed: 0, wins: 0, losses: 0, ties: 0, points: pts, differential: diff, holesWon: 0, rank, seed: null,
-    });
-    expect(sortStandings([r(T1, null, 0, 0), r(T2, null, 2, 0), r(T3, null, 2, 3), r(T4, null, 0, 0)]).map((x) => x.team.name)).toEqual([
-      "Charlie", "Bravo", "Alpha", "Delta",
-    ]);
-    expect(sortStandings([r(T1, 2, 9, 9), r(T2, 1, 0, 0)]).map((x) => x.team.name)).toEqual(["Bravo", "Alpha"]);
   });
 });
 

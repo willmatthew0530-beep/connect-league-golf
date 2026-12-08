@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarDays, Clock, Flag, ListOrdered, MapPin, Medal, PenLine, Star, TrendingUp, Trophy } from "lucide-react";
 import { MatchCard, nineLabel, StandingsTable } from "@/components/league";
 import { ButtonLink, Card, CardHeader, EmptyState, TeamMark } from "@/components/ui";
-import { getCurrentSeason, getSeasonData, getSeasonStats, getViewer } from "@/lib/data/league";
+import { getCurrentSeason, getSeasonData, getStatistics, getViewer } from "@/lib/data/league";
 import {
   formatMatchDate, formatTeeTime, leagueLeaders, leagueToday, nextMatch, playerName, playersOfTheWeek,
   recentResults, seasonProgress, upcomingMatches,
@@ -37,7 +37,7 @@ export default async function HomePage() {
     );
   }
 
-  const [{ teams, matches, standings }, stats] = await Promise.all([getSeasonData(season.id), getSeasonStats(season.id)]);
+  const [{ teams, matches, standings }, stats] = await Promise.all([getSeasonData(season.id), getStatistics({ season: season.id })]);
   const today = leagueToday();
   const myTeam = viewer?.playerId ? teams.find((t) => t.players.some((p) => p.id === viewer.playerId)) ?? null : null;
   const progress = seasonProgress(matches);
@@ -47,7 +47,7 @@ export default async function HomePage() {
   const upcoming = upcomingMatches(matches, today, 6).filter((m) => m.id !== featured?.id).slice(0, 4);
   const results = recentResults(matches, 4);
   const names = new Map(teams.flatMap((t) => t.players.map((p) => [p.id, playerName(p)] as const)));
-  const leaders = leagueLeaders(standings, stats, names);
+  const leaders = leagueLeaders(standings, stats.individualBoards, names);
   const pow = playersOfTheWeek(matches, teams);
   const started = progress.finalMatches > 0;
   const enterScoresHref = myNext ? `/matches/${myNext.id}` : "/matches?team=mine";
@@ -193,13 +193,13 @@ export default async function HomePage() {
 
         {/* League leaders */}
         <Card>
-          <CardHeader title="League leaders" icon={<TrendingUp className="size-4" />} href="/players" linkLabel="Players" />
+          <CardHeader title="League leaders" icon={<TrendingUp className="size-4" />} href="/stats" linkLabel="All stats" />
           {leaders.length > 0 ? (
             <ul className="divide-y divide-line">
               {leaders.map((l) => (
                 <li key={l.label} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
                   <span className="min-w-0">
-                    <span className="block text-xs uppercase tracking-wider text-muted">{l.label}</span>
+                    <span className="block text-xs uppercase tracking-wider text-muted">{l.label}<span className="ml-1.5 normal-case tracking-normal text-muted/80">{l.basis === "team" ? "· team" : "· individual scores"}</span></span>
                     {l.playerId ? (
                       <Link href={`/players/${l.playerId}`} className="block truncate font-medium text-ink hover:text-forest-700">{l.name}</Link>
                     ) : (
@@ -213,7 +213,7 @@ export default async function HomePage() {
               ))}
             </ul>
           ) : (
-            <EmptyState icon={<TrendingUp className="size-5" />} title="Leaders appear after week 1">Points, hole differential, scoring average and birdies.</EmptyState>
+            <EmptyState icon={<TrendingUp className="size-5" />} title="Leaders appear after round 1">Team points and hole differential, plus individual scoring once individual scores are entered.</EmptyState>
           )}
         </Card>
       </div>

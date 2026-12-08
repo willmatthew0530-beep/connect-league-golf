@@ -1,4 +1,6 @@
 import type { StatLine } from "./stats";
+import type { TiebreakerKey } from "./standings";
+import type { IndividualLine, Leaderboard } from "./leaderboards";
 
 // View models used by pages. They are shaped for display, not for storage.
 
@@ -120,10 +122,19 @@ export interface StandingRow {
   losses: number;
   ties: number;
   points: number;
-  differential: number;
   holesWon: number;
-  rank: number | null;
-  seed: number | null;
+  holesLost: number;
+  /** Holes won minus holes lost. */
+  holeDifferential: number;
+  /** Matches won minus matches lost. */
+  matchDifferential: number;
+  /** Average 9-hole team net score over complete cards. */
+  netAverage: number | null;
+  rank: number;
+  /** Still level with another team after every tiebreaker. */
+  tied: boolean;
+  /** What put this team above the next team on the same points. */
+  decidedBy: TiebreakerKey | "commissioner" | null;
 }
 
 export interface PlayerSeasonStats {
@@ -159,6 +170,12 @@ export interface PlayerProfile extends PlayerSummary {
   /** One entry per season the player was on a team, newest first. */
   seasons: { seasonId: string; seasonName: string; team: Pick<Team, "id" | "name" | "slug">; line: StatLine }[];
   career: StatLine;
+  /** The player's own scores from individual rounds; never scramble scores. */
+  individual: {
+    seasons: { seasonId: string; seasonName: string; line: IndividualLine }[];
+    career: IndividualLine;
+    rounds: IndividualRoundView[];
+  };
 }
 
 export interface TeamProfile {
@@ -257,4 +274,48 @@ export interface AdminSchedule {
   teams: Team[];
   matches: MatchSummary[];
   courses: CourseInfo[];
+}
+
+/** An individual 9-hole round (a player's own ball, never a scramble score). */
+export interface IndividualRoundView {
+  id: string;
+  playerId: string;
+  playerName: string;
+  date: string;
+  courseId: string;
+  courseName: string;
+  startHole: number;
+  gross: number;
+  net: number | null;
+  courseHandicap: number | null;
+  holeScores: number[] | null;
+  notes: string | null;
+}
+
+export interface StatisticsView {
+  scope: { seasonId: string | null; playerId: string | null; teamId: string | null; courseId: string | null };
+  seasons: Season[];
+  season: Season | null;
+  options: {
+    players: PlayerRef[];
+    teams: { id: string; name: string; playerIds: string[] }[];
+    courses: { id: string; name: string }[];
+  };
+  period: { start: string; end: string };
+  /** Team scramble results for each team in scope. */
+  teamResults: { teamId: string; name: string; line: StatLine; winPct: number | null }[];
+  /** Standings after each round (single season only). */
+  progression: { rounds: number[]; teams: { teamId: string; name: string; ranks: number[] }[] } | null;
+  individualBoards: Leaderboard[];
+  matchBoards: Leaderboard[];
+  handicapBoards: Leaderboard[];
+  handicapSeries: { playerId: string; name: string; points: { date: string; index: number }[] }[];
+  /** Selected player or team members: their own lines. */
+  focus: {
+    title: string;
+    players: { playerId: string; name: string; individual: IndividualLine; team: StatLine }[];
+    team: StatLine | null;
+  } | null;
+  rounds: IndividualRoundView[];
+  playerNames: Record<string, string>;
 }

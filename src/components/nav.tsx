@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, Ellipsis, History, House, ListOrdered, LogOut, Network, ShieldCheck, Users } from "lucide-react";
+import { BarChart3, CalendarDays, Ellipsis, History, House, ListOrdered, LogOut, Network, ShieldCheck, Users } from "lucide-react";
 import { signOut } from "@/lib/auth-actions";
 
 const ITEMS = [
@@ -11,6 +11,7 @@ const ITEMS = [
   { href: "/matches", label: "Matches", icon: CalendarDays },
   { href: "/standings", label: "Standings", icon: ListOrdered },
   { href: "/players", label: "Players", icon: Users },
+  { href: "/stats", label: "Stats", icon: BarChart3 },
   { href: "/playoffs", label: "Playoffs", icon: Network },
   { href: "/history", label: "History", icon: History },
   { href: "/admin", label: "Admin", icon: ShieldCheck, adminOnly: true },

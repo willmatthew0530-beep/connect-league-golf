@@ -1,6 +1,6 @@
 import "server-only";
 import type {
-  CourseRow, HandicapRow, HoleRow, LeagueSource, MatchRow, PlayerRow, PlayoffRow, ScorecardRow, SeasonRow,
+  CourseRow, HandicapRow, HoleRow, LeagueSource, MatchRow, PlayerRoundRow, PlayerRow, PlayoffRow, ScorecardRow, SeasonRow,
   StandingDbRow, StatsRow, TeamRow,
 } from "./rows";
 
@@ -83,7 +83,7 @@ function build(mode: SampleMode) {
   const scorecards: ScorecardRow[] = [];
   const rand = rng(42);
   const order = teams.map((t) => t.id);
-  const playedWeeks = mode === "season" ? 3 : 0;
+  const playedWeeks = mode === "season" ? 5 : 0;
   for (let week = 1; week <= 7; week++) {
     const date = new Date(Date.UTC(2027, 4, 6 + (week - 1) * 7)).toISOString().slice(0, 10);
     for (let k = 0; k < 4; k++) {
@@ -146,9 +146,43 @@ function build(mode: SampleMode) {
       })
     : [];
 
-  const handicaps: HandicapRow[] = [];
+  // Invented handicap history and individual rounds, for previews only.
+  const handicaps: HandicapRow[] = mode === "season"
+    ? players.flatMap((p, i) => {
+        const start = 6 + ((i * 7) % 19) + (i % 3) * 0.4;
+        const drift = [-1.8, -0.6, 0.4, -1.1, 0, -2.4, 0.7, -0.3][i % 8];
+        return [
+          { player_id: p.id, handicap_index: Math.round(start * 10) / 10, effective_date: "2027-04-15", source: "golf_canada" as const, source_reference: null },
+          { player_id: p.id, handicap_index: Math.round((start + drift / 2) * 10) / 10, effective_date: "2027-05-20", source: "golf_canada" as const, source_reference: null },
+          { player_id: p.id, handicap_index: Math.round((start + drift) * 10) / 10, effective_date: "2027-06-03", source: "golf_canada" as const, source_reference: null },
+        ];
+      })
+    : [];
+  for (const p of players) {
+    const last = handicaps.filter((h) => h.player_id === p.id).at(-1);
+    if (last) p.current_handicap_index = Number(last.handicap_index);
+  }
+  const playerRounds: PlayerRoundRow[] = [];
+  if (mode === "season") {
+    players.slice(0, 12).forEach((p, i) => {
+      const count = 1 + (i % 4);
+      for (let r = 0; r < count; r++) {
+        const course = courses[r % 2];
+        const first = r % 2 === 0 ? 1 : 10;
+        const holeScores = pars.slice(first - 1, first + 8).map((par) => par + Math.max(-1, Math.floor(rand() * 4) - 1 + (i % 3 === 0 ? 0 : 1)));
+        const byHole = i % 2 === 0;
+        const gross = holeScores.reduce((a, b) => a + b, 0);
+        const ch = i % 3 === 2 ? null : Math.round((Number(handicaps.find((h) => h.player_id === p.id)?.handicap_index ?? 10)) / 2);
+        playerRounds.push({
+          id: id("d", i * 10 + r), player_id: p.id, played_on: matches[r * 4]?.match_date ?? season.start_date, course_id: course.id, tee_id: null,
+          start_hole: first, match_id: null, gross_score: gross, hole_scores: byHole ? holeScores : null,
+          course_handicap: ch, net_score: ch === null ? null : gross - ch, notes: null,
+        });
+      }
+    });
+  }
   const playoffs: PlayoffRow[] = mode === "season" ? [{ season_id: past.id, team_id: id("e", 6), seed: 2, round: 3, match_id: null, advancement_status: "champion" }] : [];
-  return { players, seasons, teams: [...teams, ...pastTeams], courses, holes, matches, scorecards, standings, stats, handicaps, playoffs };
+  return { players, seasons, teams: [...teams, ...pastTeams], courses, holes, matches, scorecards, standings, stats, handicaps, playoffs, playerRounds };
 }
 
 export function sampleSource(mode: SampleMode): LeagueSource {
@@ -170,6 +204,7 @@ export function sampleSource(mode: SampleMode): LeagueSource {
     allHandicaps: async () => d.handicaps,
     handicapScores: async () => [],
     matchEvents: async () => [],
+    playerRounds: async () => d.playerRounds,
     matches: async (seasonId) => d.matches.filter((m) => m.season_id === seasonId),
     match: async (matchId) => d.matches.find((m) => m.id === matchId) ?? null,
     scorecards: async (matchId) => d.scorecards.filter((s) => s.match_id === matchId),

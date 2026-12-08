@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Calculator, Camera, LineChart, Mail, Power, Trash2, UserRound } from "lucide-react";
+import { Calculator, Camera, ClipboardList, LineChart, Mail, Power, Trash2, UserRound } from "lucide-react";
 import { ActionForm, Field, SelectField } from "@/components/admin-forms";
 import { AccountBadge, BackLink, Notice } from "@/components/admin-nav";
 import { Avatar, Card, CardHeader, formatHandicap, PageHeader } from "@/components/ui";
@@ -8,7 +8,8 @@ import {
   addHandicap, deletePlayer, invitePlayer, removePhoto, setPlayerActive, updatePlayer, uploadPhoto,
 } from "@/lib/admin/actions";
 import { addHandicapScore, deleteHandicapScore } from "@/lib/admin/handicap-actions";
-import { getAdminPlayer, getCurrentSeason, getHandicapScores, getSeasonRules } from "@/lib/data/league";
+import { addPlayerRound, deletePlayerRound } from "@/lib/admin/standings-actions";
+import { getAdminPlayer, getCourses, getCurrentSeason, getHandicapScores, getIndividualRounds, getSeasonRules } from "@/lib/data/league";
 import { calculateIndexHistory } from "@/lib/league/handicap";
 import { formatMatchDate } from "@/lib/league/dashboard";
 
@@ -25,7 +26,9 @@ export default async function AdminPlayerPage({ params, searchParams }: PageProp
   const p = await getAdminPlayer(id);
   if (!p) notFound();
   const hidden = { id: p.id };
-  const [scores, season] = await Promise.all([getHandicapScores(p.id), getCurrentSeason()]);
+  const [scores, season, allRounds, courses] = await Promise.all([getHandicapScores(p.id), getCurrentSeason(), getIndividualRounds(), getCourses()]);
+  const rounds = allRounds.filter((r) => r.playerId === p.id);
+  const tees = courses.flatMap((c) => c.tees.map((t) => ({ value: t.id, label: `${c.name} · ${t.name}${t.front && t.back ? "" : " (no 9-hole ratings)"}` })));
   const rules = season ? await getSeasonRules(season.id) : null;
   const calculatedMode = rules?.handicap.indexSource === "calculated";
   const revisions = calculateIndexHistory(scores.map((s) => ({ id: s.id, date: s.playedOn, differential: s.differential })));
@@ -190,6 +193,82 @@ export default async function AdminPlayerPage({ params, searchParams }: PageProp
                 </ActionForm>
               </div>
             </details>
+          </div>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader title="Individual rounds" icon={<ClipboardList className="size-4" />} />
+          <div className="grid gap-6 px-4 py-4 text-sm sm:px-5 lg:grid-cols-2">
+            <div>
+              <p className="mb-3 text-muted">
+                {p.firstName}&apos;s own 9-hole scores, playing their own ball. These, and only these, feed the individual leaderboards (average gross and net, low round, birdies, pars). Never enter a team scramble score here.
+              </p>
+              {courses.length === 0 ? (
+                <p className="text-muted">Add a course first.</p>
+              ) : (
+                <ActionForm action={addPlayerRound} hidden={{ player_id: p.id }} submitLabel="Add round" resetOnSuccess>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="Date played" name="played_on" type="date" defaultValue={todayInToronto()} required />
+                    <SelectField label="Course" name="course_id" options={courses.map((c) => ({ value: c.id, label: c.name }))} defaultValue={courses[0].id} required />
+                    <SelectField label="Nine" name="start_hole" options={[{ value: "1", label: "Front 9 (holes 1–9)" }, { value: "10", label: "Back 9 (holes 10–18)" }]} defaultValue="1" required />
+                    <SelectField label="Tees (optional)" name="tee_id" options={[{ value: "", label: "Not recorded" }, ...tees]} defaultValue="" />
+                  </div>
+                  <fieldset>
+                    <legend className="mb-1 text-sm font-medium text-ink">Hole by hole (optional)</legend>
+                    <div className="grid grid-cols-9 gap-1">
+                      {Array.from({ length: 9 }, (_, i) => (
+                        <label key={i} className="flex flex-col items-center text-[11px] text-muted">
+                          {i + 1}
+                          <input name={`hole_${i + 1}`} inputMode="numeric" pattern="[0-9]*" maxLength={2} aria-label={`Hole ${i + 1} of the nine`} className="tabular mt-0.5 h-11 w-full rounded-md border border-line text-center text-sm text-ink focus:border-forest-600 focus:outline-none" />
+                        </label>
+                      ))}
+                    </div>
+                    <p className="mt-1 text-xs text-muted">Needed for birdies and pars. With all nine, the total is added up for you.</p>
+                  </fieldset>
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="9-hole gross" name="gross_score" type="number" hint="Leave empty if you entered every hole." />
+                    <Field label="Course handicap (optional)" name="course_handicap" type="number" hint="For the net score. Empty: worked out from the index and the tees' 9-hole ratings when both are on file." />
+                  </div>
+                  <Field label="Notes (optional)" name="notes" placeholder="Played alongside round 4" />
+                </ActionForm>
+              )}
+            </div>
+            <div>
+              {rounds.length ? (
+                <div className="overflow-x-auto">
+                  <table className="tabular w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
+                        <th className="py-2 pr-2 font-semibold">Date</th>
+                        <th className="px-2 py-2 font-semibold">Course</th>
+                        <th className="px-2 py-2 text-center font-semibold">Gross</th>
+                        <th className="px-2 py-2 text-center font-semibold">Net</th>
+                        <th className="py-2 pl-2"><span className="sr-only">Remove</span></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rounds.map((r) => (
+                        <tr key={r.id} className="border-b border-line last:border-0 align-top">
+                          <td className="py-2 pr-2">{formatMatchDate(r.date, { year: true })}</td>
+                          <td className="px-2 py-2 text-muted">
+                            {r.courseName} · {r.startHole === 1 ? "Front" : r.startHole === 10 ? "Back" : `From ${r.startHole}`}
+                            {r.holeScores && <span className="block text-[11px]">{r.holeScores.join(" ")}</span>}
+                            {r.notes && <span className="block text-[11px]">{r.notes}</span>}
+                          </td>
+                          <td className="px-2 py-2 text-center font-medium">{r.gross}</td>
+                          <td className="px-2 py-2 text-center">{r.net ?? "–"}</td>
+                          <td className="py-1 pl-2 text-right">
+                            <ActionForm action={deletePlayerRound} hidden={{ id: r.id }} submitLabel="Remove" variant="secondary" confirm={`Remove the ${r.gross} on ${formatMatchDate(r.date)}?`} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="rounded-lg bg-surface px-3 py-6 text-center text-muted">No individual rounds yet.</p>
+              )}
+            </div>
           </div>
         </Card>
 

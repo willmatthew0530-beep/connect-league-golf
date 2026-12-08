@@ -128,7 +128,7 @@ select tests.ok(
      from public.matches where id = '00000000-0000-0000-0000-0000000003d1'),
   'the result is calculated from the holes: 3 won, 1 lost, 5 halved, 2 UP, 2 points to 0');
 select tests.ok(
-  (select wins = 1 and points = 2 and holes_won = 3 and match_differential = 2 and matches_played = 1
+  (select wins = 1 and points = 2 and holes_won = 3 and match_differential = 1 and holes_lost = 1 and matches_played = 1
      from public.standings where team_id = '00000000-0000-0000-0000-0000000002a1'),
   'standings update when a match is final');
 select tests.ok(
