@@ -21,6 +21,7 @@ function done(matchId: string) {
   revalidatePath("/matches");
   revalidatePath("/");
   revalidatePath("/standings");
+  revalidatePath("/playoffs");
 }
 
 async function attempt(matchId: string, fn: () => Promise<string>): Promise<ActionState> {
@@ -92,5 +93,16 @@ export async function reopenMatch(_: ActionState, formData: FormData): Promise<A
     const { error } = await db.rpc("reopen_match", { p_match_id: match_id, p_reason: reason });
     if (error) throw new Error(error.message);
     return "Match reopened. Correct the scores, then finalize it again.";
+  });
+}
+
+/** Adds the next sudden-death hole to an all-square playoff match. */
+export async function addPlayoffHole(_: ActionState, formData: FormData): Promise<ActionState> {
+  const { match_id } = idOnly.parse({ match_id: formData.get("match_id") });
+  return attempt(match_id, async () => {
+    const db = await signedIn();
+    const { data, error } = await db.rpc("add_playoff_hole", { p_match_id: match_id });
+    if (error) throw new Error(error.message);
+    return `Playoff hole added (hole ${data} on the card). First team to win a hole wins the match.`;
   });
 }

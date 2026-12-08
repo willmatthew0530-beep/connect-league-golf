@@ -8,8 +8,9 @@ import {
   handicapLeaderboards, individualLeaderboards, individualLine, matchLeaderboards, winPercentage, type IndexPoint, type IndividualRound,
 } from "@/lib/league/leaderboards";
 import type {
-  AdminOverview, AdminPlayer, IndividualRoundView, StatisticsView, AdminPlayerDetail, AdminSchedule, AdminSeason, CourseInfo, HandicapScore, MatchDetail, MatchEvent, MatchHandicapSnapshot, PlayerProfile, PlayerSummary, PlayoffEntry, Season, Team, TeamProfile, Viewer,
+  AdminOverview, AdminPlayer, BracketData, IndividualRoundView, StatisticsView, AdminPlayerDetail, AdminSchedule, AdminSeason, CourseInfo, HandicapScore, MatchDetail, MatchEvent, MatchHandicapSnapshot, PlayerProfile, PlayerSummary, PlayoffEntry, Season, Team, TeamProfile, Viewer,
 } from "@/lib/league/types";
+import { buildBracket, seedsFromStandings, type Slot } from "@/lib/league/playoffs";
 import { computeStandings, standingsProgression, standingsRules, type StandingsRules } from "@/lib/league/standings";
 import { toMatchSummaries, toSeason, toStandingRows, toStandingsMatches, toTeams } from "./mappers";
 import type { LeagueSource } from "./rows";
@@ -601,6 +602,88 @@ export const getStatistics = cache(async (q: StatisticsQuery): Promise<Statistic
     focus,
     rounds: focusIds.length ? scopedRounds.filter((r) => focusIds.includes(r.playerId)) : scopedRounds.slice(0, 12),
     playerNames: Object.fromEntries(scopePlayers.map((id) => [id, nameOf(id)])),
+  };
+});
+
+// ---------------------------------------------------------------------------
+// Championship bracket
+// ---------------------------------------------------------------------------
+
+export const getBracket = cache(async (seasonId: string): Promise<BracketData | null> => {
+  const season = (await getSeasons()).find((s) => s.id === seasonId);
+  if (!season) return null;
+  const src = await getSource();
+  const [{ teams, matches, standings }, bracketRow, seedRows, eventRows, courses, viewer] = await Promise.all([
+    getSeasonData(seasonId), src.playoffBracket(seasonId), src.playoffSeeds(seasonId), src.playoffEvents(seasonId), getCourseRows(), getViewer(),
+  ]);
+  const confirmed = bracketRow?.status === "confirmed" && seedRows.length === 8;
+  const regularMatches = matches.filter((m) => m.stage === "regular");
+  const regular = {
+    total: regularMatches.length,
+    unfinished: regularMatches.filter((m) => m.status !== "final" && m.status !== "cancelled").length,
+    lastDate: regularMatches.filter((m) => m.status === "final").map((m) => m.date).sort().at(-1) ?? null,
+  };
+  const projected = seedsFromStandings(
+    standings.map((r) => ({ teamId: r.team.id, rank: r.rank, tied: r.tied, matchesPlayed: r.matchesPlayed })),
+    regular,
+  );
+  const seeds = confirmed ? seedRows.map((r) => ({ seed: r.seed, teamId: r.team_id })) : teams.length === 8 ? projected.seeds : [];
+  const playoff = matches.filter((m) => m.stage === "playoff" && m.bracketSlot);
+  const view = buildBracket(
+    seeds,
+    playoff.map((m) => ({
+      id: m.id, slot: m.bracketSlot as Slot, teamA: m.teamA.id, teamB: m.teamB.id, status: m.status, winner: m.winnerTeamId,
+      aHolesWon: m.teamAHolesWon, bHolesWon: m.teamBHolesWon, margin: m.margin, date: m.date, teeTime: m.teeTime,
+    })),
+  );
+  const byId = new Map(playoff.map((m) => [m.id, m]));
+  const standingOf = new Map(standings.map((r) => [r.team.id, r]));
+  const course = new Map(courses.map((c) => [c.id, c.name]));
+  const teamName = new Map(teams.map((t) => [t.id, t.name]));
+  const profiles = viewer?.isAdmin ? await src.profiles() : [];
+  const actor = new Map(profiles.map((p) => [p.id, p.full_name || p.email]));
+  const nine = (start: number) => (start === 1 ? "Front 9" : start === 10 ? "Back 9" : `From hole ${start}`);
+
+  return {
+    season,
+    state: confirmed ? "confirmed" : "projected",
+    reopened: bracketRow?.status === "reopened" && bracketRow.reopened_at ? { at: bracketRow.reopened_at, reason: bracketRow.reopen_reason } : null,
+    confirmedAt: confirmed ? bracketRow?.confirmed_at ?? null : null,
+    seeds,
+    teams: Object.fromEntries(teams.map((t) => {
+      const st = standingOf.get(t.id);
+      return [t.id, {
+        id: t.id, name: t.name, slug: t.slug,
+        players: `${t.players[0].firstName} ${t.players[0].lastName} & ${t.players[1].firstName} ${t.players[1].lastName}`,
+        record: st ? `${st.wins}-${st.losses}-${st.ties}` : "0-0-0",
+        points: st?.points ?? 0,
+      }];
+    })),
+    slots: Object.fromEntries(Object.entries(view.slots).map(([k, v]) => {
+      const m = v.matchId ? byId.get(v.matchId) : undefined;
+      return [k, { ...v, courseName: m?.courseName ?? null, nine: m ? nine(m.startHole) : null }];
+    })),
+    champion: view.champion,
+    runnerUp: view.runnerUp,
+    third: view.third,
+    fourth: view.fourth,
+    problems: projected.problems,
+    regular,
+    schedule: bracketRow?.schedule
+      ? (Object.fromEntries((["1", "2", "3"] as const).map((r) => {
+          const c = bracketRow.schedule[r];
+          return [r, { date: c?.date ?? "", courseId: c?.course_id ?? "", courseName: course.get(c?.course_id ?? "") ?? "Course", startHole: Number(c?.start_hole ?? 1), teeTimes: c?.tee_times ?? [] }];
+        })) as BracketData["schedule"])
+      : null,
+    events: eventRows.map((e) => ({
+      id: e.id, kind: e.kind, at: e.created_at,
+      teamName: e.team_id ? teamName.get(e.team_id) ?? null : null,
+      slot: typeof e.details?.slot === "string" ? e.details.slot : null,
+      reason: e.reason,
+      actorName: e.actor_id ? actor.get(e.actor_id) ?? null : null,
+      margin: typeof e.details?.margin === "string" ? e.details.margin : null,
+    })).reverse(),
+    started: playoff.some((m) => m.status === "final" || m.status === "submitted" || m.status === "in_progress"),
   };
 });
 

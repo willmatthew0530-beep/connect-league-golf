@@ -1,6 +1,7 @@
 import "server-only";
+import { computeStandings, standingsRules } from "@/lib/league/standings";
 import type {
-  CourseRow, HandicapRow, HoleRow, LeagueSource, MatchRow, PlayerRoundRow, PlayerRow, PlayoffRow, ScorecardRow, SeasonRow,
+  CourseRow, HandicapRow, HoleRow, LeagueSource, MatchRow, PlayerRoundRow, PlayerRow, PlayoffBracketRow, PlayoffEventRow, PlayoffRow, PlayoffSeedRow, ScorecardRow, SeasonRow,
   StandingDbRow, StatsRow, TeamRow,
 } from "./rows";
 
@@ -9,12 +10,12 @@ import type {
 // on Vercel. Every page shows a banner while it is on. Names, scores and
 // course numbers here are invented and are not league or course data.
 
-export type SampleMode = "season" | "empty";
+export type SampleMode = "season" | "empty" | "playoffs" | "champion";
 
 export function sampleMode(): SampleMode | null {
   if (process.env.VERCEL) return null;
   const mode = process.env.LOCAL_SAMPLE_DATA;
-  return mode === "season" || mode === "empty" ? mode : null;
+  return mode === "season" || mode === "empty" || mode === "playoffs" || mode === "champion" ? mode : null;
 }
 
 const id = (prefix: string, n: number) => `00000000-0000-4000-8000-${prefix}${String(n).padStart(12 - prefix.length, "0")}`;
@@ -28,7 +29,10 @@ function rng(seed: number) {
   };
 }
 
-function build(mode: SampleMode) {
+function build(sampleMode: SampleMode) {
+  // The playoff modes are a full season plus a bracket.
+  const mode: "season" | "empty" = sampleMode === "empty" ? "empty" : "season";
+  const playoffDepth = sampleMode === "playoffs" ? 2 : sampleMode === "champion" ? 3 : 0;
   const firstNames = ["Avery", "Blake", "Casey", "Drew", "Emerson", "Finley", "Gray", "Harper", "Indy", "Jordan", "Kai", "Logan", "Morgan", "Noel", "Oakley", "Parker"];
   const lastNames = ["Sample", "Example", "Preview", "Demo", "Mockup", "Draft", "Placeholder", "Specimen", "Trial", "Model", "Pattern", "Sketch", "Outline", "Proof", "Study", "Test"];
   const players: PlayerRow[] = firstNames.map((f, i) => ({
@@ -49,7 +53,7 @@ function build(mode: SampleMode) {
     name: "2027 Season (sample)",
     start_date: "2027-05-06",
     end_date: "2027-09-02",
-    status: mode === "season" ? "active" : "scheduled",
+    status: playoffDepth ? "playoffs" : mode === "season" ? "active" : "scheduled",
   };
   const past: SeasonRow = { id: id("5", 2), name: "2026 Season (sample)", start_date: "2026-05-07", end_date: "2026-09-03", status: "completed" };
   const seasons = mode === "season" ? [season, past] : [season];
@@ -83,7 +87,7 @@ function build(mode: SampleMode) {
   const scorecards: ScorecardRow[] = [];
   const rand = rng(42);
   const order = teams.map((t) => t.id);
-  const playedWeeks = mode === "season" ? 5 : 0;
+  const playedWeeks = playoffDepth ? 7 : mode === "season" ? 5 : 0;
   for (let week = 1; week <= 7; week++) {
     const date = new Date(Date.UTC(2027, 4, 6 + (week - 1) * 7)).toISOString().slice(0, 10);
     for (let k = 0; k < 4; k++) {
@@ -116,6 +120,78 @@ function build(mode: SampleMode) {
       });
     }
     order.splice(1, 0, order.pop() as string); // rotate all but the first team
+  }
+
+  // Playoff bracket (sample playoff modes only).
+  const bracket: PlayoffBracketRow | null = playoffDepth
+    ? {
+        season_id: season.id, status: "confirmed", confirmed_at: "2027-06-18T22:00:00Z", confirmed_by: "sample-viewer", reopened_at: null, reopen_reason: null,
+        schedule: {
+          "1": { date: "2027-06-24", course_id: courses[0].id, start_hole: 1, tee_times: ["17:00", "17:10", "17:20", "17:30"] },
+          "2": { date: "2027-07-01", course_id: courses[1].id, start_hole: 10, tee_times: ["17:00", "17:10"] },
+          "3": { date: "2027-07-08", course_id: courses[0].id, start_hole: 1, tee_times: ["16:30", "16:40"] },
+        },
+      }
+    : null;
+  const seedRows: PlayoffSeedRow[] = [];
+  const playoffRows: PlayoffRow[] = [];
+  const playoffEvents: PlayoffEventRow[] = [];
+  if (playoffDepth) {
+    const finals = matches.filter((m) => m.status === "final").map((m) => ({
+      id: m.id, round: m.week_number, teamA: m.team_a_id, teamB: m.team_b_id, winner: m.winner_team_id,
+      aHolesWon: m.team_a_holes_won ?? 0, bHolesWon: m.team_b_holes_won ?? 0, aPoints: null, bPoints: null, aNet: null, bNet: null,
+    }));
+    const order = computeStandings(teams.map((t) => t.id), finals, { ...standingsRules({}), manualOrder: teams.map((t) => t.id) }, (i) => teams.find((t) => t.id === i)?.name ?? "").lines;
+    order.forEach((l, i) => seedRows.push({ season_id: season.id, seed: i + 1, team_id: l.teamId }));
+    const seedOf = (teamId: string) => seedRows.find((r) => r.team_id === teamId)!.seed;
+    const team = (seed: number) => seedRows[seed - 1].team_id;
+    const winners = new Map<string, { w: string; l: string }>();
+    const play = (slot: string, round: number, x: string, y: string, final: boolean, k: number) => {
+      const [a, b] = seedOf(x) < seedOf(y) ? [x, y] : [y, x];
+      const cfg = bracket!.schedule[String(round)];
+      const mid = id("9", round * 10 + k);
+      let aWon = 0, bWon = 0;
+      for (let h = 0; h < 9; h++) {
+        const par = pars[cfg.start_hole + h - 1];
+        let ga = final ? par + Math.floor(rand() * 3) - 1 : null;
+        const gb = final ? par + Math.floor(rand() * 3) - 1 : null;
+        if (final && h === 8 && aWon + (ga! < gb! ? 1 : 0) === bWon + (gb! < ga! ? 1 : 0)) ga = gb! - 1; // no all-square finish
+        const winner = ga === null || gb === null ? null : ga < gb ? "team_a" : gb < ga ? "team_b" : "halved";
+        if (winner === "team_a") aWon++;
+        if (winner === "team_b") bWon++;
+        scorecards.push({ match_id: mid, hole_sequence: h + 1, course_hole_number: cfg.start_hole + h, team_a_gross: ga, team_b_gross: gb, team_a_net: ga, team_b_net: gb, hole_winner: winner });
+      }
+      const w = final ? (aWon > bWon ? a : b) : null;
+      matches.push({
+        id: mid, season_id: season.id, stage: "playoff", week_number: 7 + round, playoff_round: round, bracket_slot: slot,
+        team_a_id: a, team_b_id: b, course_id: cfg.course_id, nine: cfg.start_hole === 1 ? "front" : "back", start_hole: cfg.start_hole, tee_id: null,
+        match_date: cfg.date, tee_time: `${cfg.tee_times[k]}:00`, status: final ? "final" : "scheduled", team_a_strokes: 0, team_b_strokes: 0,
+        winner_team_id: w, team_a_holes_won: final ? aWon : null, team_b_holes_won: final ? bWon : null,
+        result_margin: final ? `${Math.abs(aWon - bWon)} UP` : null,
+      });
+      if (w) winners.set(slot, { w, l: w === a ? b : a });
+      const status = (t: string): PlayoffRow["advancement_status"] => {
+        if (!w) return "pending";
+        if (slot === "F") return t === w ? "champion" : "runner_up";
+        if (slot === "3P") return t === w ? "third_place" : "fourth_place";
+        return t === w ? "advanced" : "eliminated";
+      };
+      for (const t of [a, b]) playoffRows.push({ season_id: season.id, team_id: t, seed: seedOf(t), round, match_id: mid, advancement_status: status(t) });
+      if (w) playoffEvents.push({ id: playoffEvents.length + 2, season_id: season.id, kind: slot === "F" ? "champion" : "advanced", match_id: mid, team_id: w, details: { slot }, reason: null, actor_id: null, created_at: `${cfg.date}T23:${String(10 + k).padStart(2, "0")}:00Z` });
+    };
+    playoffEvents.push({ id: 1, season_id: season.id, kind: "bracket_confirmed", match_id: null, team_id: null, details: null, reason: null, actor_id: "sample-viewer", created_at: "2027-06-18T22:00:00Z" });
+    play("QF1", 1, team(1), team(8), true, 0);
+    play("QF3", 1, team(2), team(7), true, 1);
+    play("QF4", 1, team(3), team(6), true, 2);
+    play("QF2", 1, team(4), team(5), true, 3);
+    const sf = [
+      { slot: "SF1", x: winners.get("QF1")!.w, y: winners.get("QF2")!.w },
+      { slot: "SF2", x: winners.get("QF3")!.w, y: winners.get("QF4")!.w },
+    ].sort((p, q) => Math.min(seedOf(p.x), seedOf(p.y)) - Math.min(seedOf(q.x), seedOf(q.y)));
+    sf.forEach((m, k) => play(m.slot, 2, m.x, m.y, true, k));
+    const fin = playoffDepth >= 3;
+    play("F", 3, winners.get("SF1")!.w, winners.get("SF2")!.w, fin, 0);
+    play("3P", 3, winners.get("SF1")!.l, winners.get("SF2")!.l, fin, 1);
   }
 
   const standings: StandingDbRow[] = teams.map((t) => {
@@ -182,7 +258,7 @@ function build(mode: SampleMode) {
     });
   }
   const playoffs: PlayoffRow[] = mode === "season" ? [{ season_id: past.id, team_id: id("e", 6), seed: 2, round: 3, match_id: null, advancement_status: "champion" }] : [];
-  return { players, seasons, teams: [...teams, ...pastTeams], courses, holes, matches, scorecards, standings, stats, handicaps, playoffs, playerRounds };
+  return { players, seasons, teams: [...teams, ...pastTeams], courses, holes, matches, scorecards, standings, stats, handicaps, playoffs: [...playoffs, ...playoffRows], playerRounds, bracket, seedRows, playoffEvents };
 }
 
 export function sampleSource(mode: SampleMode): LeagueSource {
@@ -213,6 +289,9 @@ export function sampleSource(mode: SampleMode): LeagueSource {
       d.stats.filter((s) => (!seasonId || s.season_id === seasonId) && (!playerId || s.player_id === playerId)),
     handicaps: async (playerId) => d.handicaps.filter((h) => h.player_id === playerId),
     playoffs: async (seasonId) => d.playoffs.filter((p) => p.season_id === seasonId),
+    playoffBracket: async (seasonId) => (d.bracket?.season_id === seasonId ? d.bracket : null),
+    playoffSeeds: async (seasonId) => d.seedRows.filter((r) => r.season_id === seasonId),
+    playoffEvents: async (seasonId) => d.playoffEvents.filter((e) => e.season_id === seasonId),
     memberCounts: async () => ({ members: 1, admins: 1 }),
     coursesWithHoles: async () => d.courses.length,
     allTeams: async () => d.teams,

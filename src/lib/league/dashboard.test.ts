@@ -37,6 +37,7 @@ const match = (over: Partial<MatchSummary>): MatchSummary => ({
   stage: "regular",
   weekNumber: 1,
   playoffRound: null,
+  bracketSlot: null,
   date: "2027-05-06",
   teeTime: "17:00:00",
   courseName: "Course",

@@ -85,6 +85,6 @@ select tests.fails(
 select tests.ok(tests.affected($$delete from public.player_rounds$$) = 0, 'players cannot delete individual rounds');
 reset role;
 
-select tests.ok((public.app_health() ->> 'schema_version') = '20261208020000', 'health reports the new schema version');
+select tests.ok((public.app_health() ->> 'schema_version') >= '20261208020000', 'health reports the new schema version');
 
 rollback;

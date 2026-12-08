@@ -62,7 +62,7 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/match
                   <MatchFields
                     teams={teams}
                     courses={courses}
-                    lockTeams={hasScores}
+                    lockTeams={hasScores || match.stage === "playoff"}
                     lockHoles={hasScores}
                     d={{ weekNumber: match.weekNumber, teamAId: match.teamA.id, teamBId: match.teamB.id, courseId: match.courseId, startHole: match.startHole, date: match.date, teeTime: match.teeTime, teeId: match.teeId }}
                   />
@@ -131,16 +131,17 @@ export default async function AdminMatchPage({ params }: PageProps<"/admin/match
                     <ActionForm action={postponeMatch} hidden={hidden} submitLabel="Postpone match" variant="secondary" />
                   </div>
                 )}
-                <div className="space-y-2">
+                {match.stage !== "playoff" && <div className="space-y-2">
                   <p className="flex items-center gap-1.5 font-medium text-ink"><Ban className="size-4" aria-hidden />Cancel</p>
                   <p className="text-muted">The match stays on the schedule marked cancelled and counts for nothing. It can be restored later.</p>
                   <ActionForm action={cancelMatch} hidden={hidden} submitLabel="Cancel match" variant="danger" confirm="Cancel this match?" />
-                </div>
+                </div>}
+                {match.stage === "playoff" && <p className="text-muted">Playoff matches can&apos;t be cancelled. Postpone or reschedule instead.</p>}
               </div>
             </Card>
           )}
 
-          {beforeStart && !hasScores && !final && (
+          {beforeStart && !hasScores && !final && match.stage !== "playoff" && (
             <Card>
               <CardHeader title="Remove" icon={<Trash2 className="size-4" />} />
               <div className="space-y-3 px-4 py-4 text-sm sm:px-5">

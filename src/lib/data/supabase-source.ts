@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { LeagueSource, ScorecardRow } from "./rows";
 
 const MATCH_COLS =
-  "id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, start_hole, tee_id, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin, team_a_points, team_b_points, team_a_confirmed_at, team_b_confirmed_at, handicap_snapshot";
+  "id, season_id, stage, week_number, playoff_round, team_a_id, team_b_id, course_id, nine, start_hole, tee_id, match_date, tee_time, status, team_a_strokes, team_b_strokes, winner_team_id, team_a_holes_won, team_b_holes_won, result_margin, bracket_slot, team_a_points, team_b_points, team_a_confirmed_at, team_b_confirmed_at, handicap_snapshot";
 const HOLE_COLS = "course_id, hole_number, par, stroke_index, yardage";
 
 // Reads league data as the signed-in user, so row-level security applies.
@@ -117,6 +117,18 @@ export async function supabaseSource(): Promise<LeagueSource> {
       ),
     playoffs: (seasonId) =>
       rows(db.from("playoffs").select("season_id, team_id, seed, round, match_id, advancement_status").eq("season_id", seasonId)),
+    async playoffBracket(seasonId) {
+      const { data, error } = await db
+        .from("playoff_brackets")
+        .select("season_id, status, schedule, confirmed_at, confirmed_by, reopened_at, reopen_reason")
+        .eq("season_id", seasonId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    playoffSeeds: (seasonId) => rows(db.from("playoff_seeds").select("season_id, seed, team_id").eq("season_id", seasonId).order("seed")),
+    playoffEvents: (seasonId) =>
+      rows(db.from("playoff_events").select("id, season_id, kind, match_id, team_id, details, reason, actor_id, created_at").eq("season_id", seasonId).order("created_at")),
     async memberCounts() {
       const all = await db.from("profiles").select("id", { count: "exact", head: true }).eq("is_active", true);
       const admins = await db.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("is_active", true);

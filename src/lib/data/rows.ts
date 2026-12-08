@@ -19,6 +19,7 @@ export interface MatchRow {
   team_a_id: string; team_b_id: string; course_id: string; nine: "front" | "back" | null; start_hole: number; tee_id: string | null; match_date: string; tee_time: string | null;
   status: MatchStatus; team_a_strokes: number; team_b_strokes: number; winner_team_id: string | null;
   team_a_holes_won: number | null; team_b_holes_won: number | null; result_margin: string | null;
+  bracket_slot?: string | null;
   team_a_points?: number | string | null; team_b_points?: number | string | null;
   team_a_confirmed_at?: string | null; team_b_confirmed_at?: string | null; handicap_snapshot?: unknown;
 }
@@ -45,7 +46,14 @@ export interface PlayerRoundRow {
 }
 export interface MatchEventRow { id: number; match_id: string; kind: string; side: "team_a" | "team_b" | null; reason: string | null; details: Record<string, unknown> | null; actor_id: string | null; created_at: string }
 export interface HandicapRow { player_id: string; handicap_index: number | string; effective_date: string; source: "golf_canada" | "commissioner" | "other"; source_reference: string | null }
-export interface PlayoffRow { season_id: string; team_id: string; seed: number; round: number; match_id: string | null; advancement_status: "pending" | "advanced" | "eliminated" | "champion" }
+export type PlayoffStatus = "pending" | "advanced" | "eliminated" | "champion" | "runner_up" | "third_place" | "fourth_place";
+export interface PlayoffRow { season_id: string; team_id: string; seed: number; round: number; match_id: string | null; advancement_status: PlayoffStatus }
+export interface PlayoffBracketRow {
+  season_id: string; status: "confirmed" | "reopened"; schedule: Record<string, { date: string; course_id: string; start_hole: number; tee_times: string[] }>;
+  confirmed_at: string | null; confirmed_by: string | null; reopened_at: string | null; reopen_reason: string | null;
+}
+export interface PlayoffSeedRow { season_id: string; seed: number; team_id: string }
+export interface PlayoffEventRow { id: number; season_id: string; kind: string; match_id: string | null; team_id: string | null; details: Record<string, unknown> | null; reason: string | null; actor_id: string | null; created_at: string }
 export interface ProfileRow { id: string; full_name: string; email: string; role: "admin" | "player"; is_active: boolean }
 
 /** Everything the app reads, behind one interface so pages don't care where it comes from. */
@@ -70,6 +78,9 @@ export interface LeagueSource {
   /** Individual 9-hole rounds (a player's own ball, never a scramble score). */
   playerRounds(): Promise<PlayerRoundRow[]>;
   playoffs(seasonId: string): Promise<PlayoffRow[]>;
+  playoffBracket(seasonId: string): Promise<PlayoffBracketRow | null>;
+  playoffSeeds(seasonId: string): Promise<PlayoffSeedRow[]>;
+  playoffEvents(seasonId: string): Promise<PlayoffEventRow[]>;
   memberCounts(): Promise<{ members: number; admins: number }>;
   allTeams(): Promise<TeamRow[]>;
   allMatches(): Promise<MatchRow[]>;

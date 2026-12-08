@@ -1,7 +1,8 @@
+import { SLOT_INFO, type Slot } from "@/lib/league/playoffs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, Clock, MapPin, Pencil } from "lucide-react";
-import { nineLabel } from "@/components/league";
+import { nineLabel, roundLabel } from "@/components/league";
 import { Card, CardHeader, formatHandicap, StatusBadge, TeamMark } from "@/components/ui";
 import { getCourses, getMatchDetail, getMatchEvents, getPlayers, getSeasonData, getSeasonRules, getViewer, isSampleData } from "@/lib/data/league";
 import { formatMatchDate, formatTeeTime, teamPlayersLabel } from "@/lib/league/dashboard";
@@ -47,6 +48,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
       case "reopened": return `Reopened by an admin: ${e.reason}`;
       case "score_corrected": return `${sideName(e.side)} score on hole ${d.hole} corrected from ${d.old} to ${d.new}`;
       case "strokes_set": return `Strokes set: ${match.teamA.name} ${d.team_a}, ${match.teamB.name} ${d.team_b}`;
+      case "playoff_hole_added": return `All square: sudden-death hole added (hole ${d.hole})`;
       default: return e.kind;
     }
   };
@@ -67,7 +69,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
       <section className="rounded-2xl bg-forest-900 px-5 py-6 text-white sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-forest-100/70">
           <span className="font-semibold uppercase tracking-[0.18em] text-gold-500">
-            {match.stage === "playoff" ? `Playoff round ${match.playoffRound}` : `Round ${match.weekNumber}`}
+            {roundLabel(match)}
           </span>
           <StatusBadge status={match.status} />
         </div>
@@ -110,6 +112,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         confirmedB={match.teamBConfirmedAt !== null}
         requireConfirmation={rules.requireConfirmation}
         live={!isSampleData()}
+        playoff={match.stage === "playoff"}
       />
 
       <Card>
@@ -120,6 +123,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
             ["Holes", `${nineLabel(match)} · start on ${match.startHole}, finish on ${match.finishHole}`],
             ["Tees", tee ? `${tee.name}${tee.courseRating !== null ? ` · rating ${tee.courseRating}` : ""}${tee.slopeRating !== null ? ` · slope ${tee.slopeRating}` : ""}` : "Not set"],
             ["Tee time", match.teeTime ? formatTeeTime(match.teeTime) : "To be confirmed"],
+            ...(match.stage === "playoff" ? [["Playoff", `${match.bracketSlot ? SLOT_INFO[match.bracketSlot as Slot]?.label ?? "Playoff match" : "Playoff match"} · ${match.teamA.name} is the higher seed (home). Seeds give no strokes; handicaps follow the league's normal rules.`]] : []),
             [`${match.teamA.name} handicap`, `Combined index ${formatHandicap(combined(match.teamA.id))} · ${match.teamAStrokes} stroke${match.teamAStrokes === 1 ? "" : "s"} received`],
             [`${match.teamB.name} handicap`, `Combined index ${formatHandicap(combined(match.teamB.id))} · ${match.teamBStrokes} stroke${match.teamBStrokes === 1 ? "" : "s"} received`],
           ].map(([k, v]) => (

@@ -84,7 +84,7 @@ security allows.
 Either:
 
 - Open `/status` on the running app (local or Vercel). It should say
-  **Connected to Supabase**, schema version `20261208020000`, 18 tables.
+  **Connected to Supabase**, schema version `20261208030000`, 21 tables.
 - Or run `select public.app_health();` in the SQL Editor.
 
 ## What the database contains

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, ChevronRight, Flag, ListOrdered, Lock, Plus, Scale, Settings2 } from "lucide-react";
+import { CalendarDays, ChevronRight, Flag, ListOrdered, Lock, Network, Plus, Scale, Settings2 } from "lucide-react";
 import { ActionForm, Field, SelectField } from "@/components/admin-forms";
 import { BackLink, Notice, SEASON_STATUS } from "@/components/admin-nav";
 import { Card, CardHeader, EmptyState, PageHeader, TeamMark } from "@/components/ui";
@@ -17,8 +17,8 @@ const TEAMS_PER_SEASON = 8;
 const NEXT_STEP: Record<string, { status: string; label: string; detail: string } | null> = {
   draft: { status: "scheduled", label: "Publish season", detail: "Needs all 8 teams. After publishing, partners are locked for the season and the rules are frozen." },
   scheduled: { status: "active", label: "Start the season", detail: "Marks the season as in play. Needs a complete, balanced regular-season schedule." },
-  active: { status: "playoffs", label: "Move to playoffs", detail: "Regular season is over; playoff matches begin." },
-  playoffs: { status: "completed", label: "Complete season", detail: "Final. The season moves to history and can't be reopened." },
+  active: null,
+  playoffs: { status: "completed", label: "Complete season", detail: "After the championship match is final. The season moves to history and can't be reopened." },
   completed: null,
 };
 
@@ -113,6 +113,14 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
             </span>
             <ChevronRight className="size-5 text-muted" aria-hidden />
           </Link>
+          <Link href={`/admin/seasons/${season.id}/playoffs`} className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-4 hover:border-forest-600 sm:px-5">
+            <span className="flex size-10 items-center justify-center rounded-full bg-forest-900 text-gold-500"><Network className="size-5" aria-hidden /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold text-forest-900">Playoffs</span>
+              <span className="block text-sm text-muted">Seed preview, playoff schedule and bracket</span>
+            </span>
+            <ChevronRight className="size-5 text-muted" aria-hidden />
+          </Link>
           <Link href={`/admin/seasons/${season.id}/standings`} className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-4 hover:border-forest-600 sm:px-5">
             <span className="flex size-10 items-center justify-center rounded-full bg-forest-900 text-gold-500"><ListOrdered className="size-5" aria-hidden /></span>
             <span className="min-w-0 flex-1">
@@ -136,6 +144,16 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
                     <SelectField label="Player 2" name="player_2_id" placeholder="Choose a partner" options={options(available)} required />
                   </ActionForm>
                 )}
+              </div>
+            </Card>
+          )}
+
+          {season.status === "active" && (
+            <Card>
+              <CardHeader title="Season status" />
+              <div className="space-y-3 px-4 py-4 text-sm sm:px-5">
+                <p className="text-muted">The playoffs start when you confirm the bracket, which also locks the seeds.</p>
+                <Link href={`/admin/seasons/${season.id}/playoffs`} className="inline-flex min-h-11 items-center rounded-lg bg-gold-500 px-4 text-sm font-semibold text-forest-950 hover:bg-gold-600 hover:text-white">Go to Playoffs</Link>
               </div>
             </Card>
           )}

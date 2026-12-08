@@ -49,6 +49,7 @@ export function toMatchSummaries(rows: MatchRow[], teams: Team[], courses: Cours
     startHole: m.start_hole,
     finishHole: ((m.start_hole + 7) % 18) + 1,
     teeId: m.tee_id,
+    bracketSlot: m.bracket_slot ?? null,
     status: m.status,
     teamA: ref(m.team_a_id),
     teamB: ref(m.team_b_id),

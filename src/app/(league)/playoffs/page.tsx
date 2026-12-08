@@ -1,128 +1,145 @@
 import Link from "next/link";
-import { Network, Trophy } from "lucide-react";
-import { Card, CardHeader, EmptyState, PageHeader, TeamMark } from "@/components/ui";
-import { getCurrentSeason, getPlayoffs, getSeasonData } from "@/lib/data/league";
-import { quarterfinalPairs } from "@/lib/league/dashboard";
-import type { MatchSummary, Team } from "@/lib/league/types";
+import { History, Lock, Medal, Network, Trophy } from "lucide-react";
+import { Bracket } from "@/components/bracket";
+import { Card, CardHeader, EmptyState, PageHeader } from "@/components/ui";
+import { getBracket, getCurrentSeason, getViewer } from "@/lib/data/league";
+import { formatMatchDate } from "@/lib/league/dashboard";
+import { SLOT_INFO, type Slot } from "@/lib/league/playoffs";
+import type { BracketData } from "@/lib/league/types";
 
 export const metadata = { title: "Playoffs" };
 
-const ROUND_NAMES = ["Quarterfinals", "Semifinals", "Championship"];
+const EVENT: Record<string, string> = {
+  bracket_confirmed: "Bracket confirmed and seeds locked",
+  seeds_reopened: "Seeds reopened",
+  advanced: "advanced",
+  champion: "won the championship",
+  advancement_undone: "Advancement taken back for a correction",
+  champion_undone: "Championship result reopened for a correction",
+};
 
-function Slot({ seed, team, result, winner }: { seed?: number; team?: Pick<Team, "name"> | null; result?: number | null; winner?: boolean }) {
-  return (
-    <div className={`flex min-h-11 items-center gap-2 px-3 py-2 ${winner ? "bg-forest-50" : ""}`}>
-      <span className="tabular w-5 text-xs font-semibold text-gold-600">{seed ?? ""}</span>
-      {team ? <TeamMark name={team.name} size="sm" /> : <span className="size-7 rounded-full border border-dashed border-line" />}
-      <span className={`min-w-0 flex-1 truncate text-sm ${team ? (winner ? "font-semibold text-forest-900" : "text-ink") : "text-muted"}`}>{team?.name ?? "To be decided"}</span>
-      {result != null && <span className="tabular text-sm font-semibold">{result}</span>}
-    </div>
-  );
+function eventText(e: BracketData["events"][number]) {
+  const where = e.slot ? SLOT_INFO[e.slot as Slot]?.label ?? e.slot : null;
+  if (e.kind === "advanced") return e.slot === "3P" ? `${e.teamName ?? "A team"} won the third-place match${e.margin ? ` (${e.margin})` : ""}` : `${e.teamName ?? "A team"} won ${where ?? "a match"}${e.margin ? ` (${e.margin})` : ""}`;
+  if (e.kind === "champion") return `${e.teamName ?? "A team"} won the championship${e.margin ? ` (${e.margin})` : ""}`;
+  if (e.kind === "advancement_undone" || e.kind === "champion_undone") return `${EVENT[e.kind]}${where ? `: ${where}` : ""}`;
+  return EVENT[e.kind] ?? e.kind;
 }
 
 export default async function PlayoffsPage() {
-  const season = await getCurrentSeason();
-  if (!season) {
+  const [season, viewer] = await Promise.all([getCurrentSeason(), getViewer()]);
+  const data = season ? await getBracket(season.id) : null;
+  if (!season || !data) {
     return (
       <>
         <PageHeader title="Playoffs" />
-        <Card><EmptyState icon={<Network className="size-5" />} title="No season yet" /></Card>
+        <Card><EmptyState icon={<Network className="size-5" />} title="No season yet">The championship bracket appears once a season is set up.</EmptyState></Card>
       </>
     );
   }
-  const [{ teams, standings, matches }, entries] = await Promise.all([getSeasonData(season.id), getPlayoffs(season.id)]);
-  const playoffMatches = matches.filter((m) => m.stage === "playoff");
-  const seeded = entries.length > 0;
-  const anyPlayed = standings.some((s) => s.matchesPlayed > 0);
-
-  // Seeds: confirmed seeds if set, otherwise the current standings order.
-  const seedOrder = seeded
-    ? [...new Map(entries.map((e) => [e.seed, teams.find((t) => t.id === e.teamId)])).entries()].sort((a, b) => a[0] - b[0]).map(([, t]) => t)
-    : standings.map((s) => s.team);
-  const pairs = quarterfinalPairs(seedOrder);
-  const champion = entries.find((e) => e.status === "champion");
-  const championTeam = champion ? teams.find((t) => t.id === champion.teamId) : null;
-
-  const byRound = (round: number) => playoffMatches.filter((m) => m.playoffRound === round);
-  const findMatch = (round: number, a?: Team | null, b?: Team | null): MatchSummary | undefined =>
-    byRound(round).find((m) => [m.teamA.id, m.teamB.id].includes(a?.id ?? "") || [m.teamA.id, m.teamB.id].includes(b?.id ?? ""));
+  const teamCount = Object.keys(data.teams).length;
+  const anyPlayed = data.regular.total > data.regular.unfinished;
+  const champion = data.champion ? data.teams[data.champion] : null;
+  const placings = [
+    { label: "Champion", id: data.champion, icon: <Trophy className="size-4 text-gold-500" aria-hidden /> },
+    { label: "Runner-up", id: data.runnerUp, icon: <Medal className="size-4 text-muted" aria-hidden /> },
+    { label: "Third place", id: data.third, icon: <Medal className="size-4 text-gold-600" aria-hidden /> },
+    { label: "Fourth place", id: data.fourth, icon: null },
+  ];
 
   return (
     <>
       <PageHeader
         eyebrow={season.name}
-        title="Playoffs"
-        description="All eight teams qualify. Seeds come from final regular-season standings."
+        title="Championship"
+        description="All eight teams qualify. Final regular-season standings set the seeds for a single-elimination bracket with a third-place match."
+        action={viewer?.isAdmin ? <Link href={`/admin/seasons/${season.id}/playoffs`} className="inline-flex min-h-11 items-center rounded-lg border border-line bg-white px-4 text-sm font-semibold text-forest-900 hover:bg-forest-50">Manage playoffs</Link> : undefined}
       />
 
-      {championTeam && (
+      {champion && (
         <Card className="mb-6 overflow-hidden">
           <div className="flex items-center gap-4 bg-gradient-to-r from-forest-900 to-forest-700 px-5 py-5 text-white">
-            <Trophy className="size-10 text-gold-500" aria-hidden />
-            <div>
-              <p className="text-xs uppercase tracking-[0.2em] text-gold-500">Champions</p>
-              <p className="font-display text-2xl">{championTeam.name}</p>
+            <Trophy className="size-10 shrink-0 text-gold-500" aria-hidden />
+            <div className="min-w-0">
+              <p className="text-xs uppercase tracking-[0.2em] text-gold-500">{season.name} champions</p>
+              <Link href={`/teams/${champion.id}`} className="block truncate font-display text-2xl hover:underline">{champion.name}</Link>
+              <p className="truncate text-sm text-forest-100/80">{champion.players}</p>
             </div>
           </div>
         </Card>
       )}
 
-      {teams.length < 8 ? (
-        <Card><EmptyState icon={<Network className="size-5" />} title="Bracket appears once all eight teams are set">Quarterfinals pair 1 v 8, 4 v 5, 2 v 7 and 3 v 6.</EmptyState></Card>
+      {teamCount < 8 ? (
+        <Card><EmptyState icon={<Network className="size-5" />} title="The bracket appears once all eight teams are set">Quarterfinals pair seeds 1 v 8, 4 v 5, 2 v 7 and 3 v 6.</EmptyState></Card>
       ) : (
         <>
-          <p className="mb-4 text-sm text-muted">
-            {seeded
-              ? "Seeds are confirmed."
-              : anyPlayed
-                ? "Projected bracket: if the regular season ended today."
-                : "No matches played yet. Seeds will follow the standings once the season starts."}
-          </p>
-          <div className="-mx-4 overflow-x-auto px-4 pb-2">
-            <div className="grid min-w-[720px] grid-cols-3 gap-6">
-              {ROUND_NAMES.map((name, ri) => {
-                const round = ri + 1;
-                const count = 4 >> ri;
-                return (
-                  <div key={name} className="flex flex-col">
-                    <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-forest-900">{name}</h2>
-                    <div className="flex flex-1 flex-col justify-around gap-4">
-                      {Array.from({ length: count }, (_, i) => {
-                        const pair = round === 1 ? pairs[i] : null;
-                        const a = pair?.[0];
-                        const b = pair?.[1];
-                        const m = round === 1 ? findMatch(1, a?.team, b?.team) : byRound(round)[i];
-                        const showProjected = round === 1 && (seeded || anyPlayed);
-                        const aTeam = m ? m.teamA : showProjected ? a?.team : null;
-                        const bTeam = m ? m.teamB : showProjected ? b?.team : null;
-                        const final = m?.status === "final";
-                        return (
-                          <Card key={i} className="divide-y divide-line overflow-hidden">
-                            <Slot seed={round === 1 ? a?.seed : undefined} team={aTeam} result={final ? m?.teamAHolesWon : null} winner={final && m?.winnerTeamId === m?.teamA.id} />
-                            <Slot seed={round === 1 ? b?.seed : undefined} team={bTeam} result={final ? m?.teamBHolesWon : null} winner={final && m?.winnerTeamId === m?.teamB.id} />
-                            {m && (
-                              <Link href={`/matches/${m.id}`} className="block bg-surface px-3 py-1.5 text-xs font-medium text-forest-700 hover:text-forest-900">Match details →</Link>
-                            )}
-                          </Card>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+          <div className="mb-4 flex items-start gap-2 rounded-lg border border-line bg-white px-4 py-3 text-sm">
+            {data.state === "confirmed" ? (
+              <><Lock className="mt-0.5 size-4 shrink-0 text-forest-700" aria-hidden /><p><span className="font-medium">Seeds are locked.</span> <span className="text-muted">Confirmed {data.confirmedAt ? formatMatchDate(data.confirmedAt.slice(0, 10), { year: true }) : ""} from the final regular-season standings. Winners advance automatically when a result is confirmed.</span></p></>
+            ) : (
+              <><Network className="mt-0.5 size-4 shrink-0 text-forest-700" aria-hidden /><p><span className="font-medium">Projected bracket.</span> <span className="text-muted">{anyPlayed ? "If the regular season ended today. Seeds lock when the commissioner confirms the bracket after the last regular-season match." : "No results yet, so teams are listed alphabetically. Seeds will follow the standings."}</span>{data.reopened && <span className="mt-1 block text-muted">The seeds were reopened {formatMatchDate(data.reopened.at.slice(0, 10), { year: true })}{data.reopened.reason ? `: ${data.reopened.reason}` : ""}.</span>}</p></>
+            )}
           </div>
+          <Bracket data={data} />
         </>
       )}
 
-      <Card className="mt-6">
-        <CardHeader title="Format" />
-        <ul className="space-y-1.5 px-4 py-4 text-sm text-muted sm:px-5">
-          <li>Single elimination over three rounds: quarterfinals, semifinals and the championship.</li>
-          <li>Matches are 9-hole 2v2 scramble match play, like the regular season.</li>
-          <li>The commissioner confirms seeds after the last regular-season match, using the league&apos;s tiebreakers.</li>
-        </ul>
-      </Card>
+      <div className="mt-8 grid gap-5 lg:grid-cols-3">
+        <Card>
+          <CardHeader title="Seeds" icon={<Network className="size-4" />} />
+          {data.seeds.length ? (
+            <ol className="divide-y divide-line">
+              {data.seeds.map((s) => {
+                const t = data.teams[s.teamId];
+                return (
+                  <li key={s.seed} className="flex items-center gap-3 px-4 py-2.5 text-sm sm:px-5">
+                    <span className="tabular inline-flex size-6 items-center justify-center rounded bg-forest-900 text-xs font-bold text-gold-500">{s.seed}</span>
+                    <Link href={`/teams/${t.id}`} className="min-w-0 flex-1 truncate font-medium text-ink hover:text-forest-700">{t.name}</Link>
+                    <span className="tabular text-xs text-muted">{t.record} · {t.points} pts</span>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : <p className="px-4 py-6 text-sm text-muted sm:px-5">Seeds appear once the teams are set.</p>}
+        </Card>
+
+        <Card>
+          <CardHeader title="Final placings" icon={<Trophy className="size-4" />} />
+          <ul className="divide-y divide-line">
+            {placings.map((p) => (
+              <li key={p.label} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5">
+                <span className="flex items-center gap-2 text-muted">{p.icon}{p.label}</span>
+                <span className="truncate font-medium text-ink">{p.id ? data.teams[p.id]?.name : "–"}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+
+        <Card>
+          <CardHeader title="Format" />
+          <ul className="space-y-1.5 px-4 py-4 text-sm text-muted sm:px-5">
+            <li>Quarterfinals 1 v 8, 4 v 5, 2 v 7 and 3 v 6. Winners meet in the semifinals by bracket position.</li>
+            <li>Semifinal winners play for the championship; semifinal losers play for third place.</li>
+            <li>9-hole 2v2 scramble match play with the league&apos;s normal handicap rules. A higher seed gets no strokes or scoring advantage.</li>
+            <li>Higher seeds get first choice of tee times and are the home team.</li>
+            <li>No playoff match ends all square: sudden-death holes are played from the first hole of the nine until a team wins a hole.</li>
+          </ul>
+        </Card>
+      </div>
+
+      {data.events.length > 0 && (
+        <Card className="mt-5">
+          <CardHeader title="Playoff record" icon={<History className="size-4" />} />
+          <ul className="divide-y divide-line">
+            {data.events.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm sm:px-5">
+                <span>{eventText(e)}{e.reason ? <span className="text-muted"> · {e.reason}</span> : null}</span>
+                <span className="text-xs text-muted">{formatMatchDate(e.at.slice(0, 10), { year: true })}{e.actorName ? ` · ${e.actorName}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </>
   );
 }

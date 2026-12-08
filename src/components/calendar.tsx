@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatMatchDate, formatTeeTime } from "@/lib/league/dashboard";
 import type { MatchSummary } from "@/lib/league/types";
-import { nineLabel } from "./league";
+import { nineLabel, roundLabel } from "./league";
 import { StatusBadge } from "./ui";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -80,7 +80,7 @@ export function SeasonCalendar({ matches, startDate, endDate, today, highlightTe
           <section key={date} id={`day-${date}`} className="scroll-mt-24 rounded-xl border border-line bg-white">
             <h3 className="border-b border-line px-4 py-2.5 text-sm font-semibold text-forest-900 sm:px-5">
               {formatMatchDate(date, { weekday: true, year: true })}
-              <span className="ml-2 font-normal text-muted">{[...new Set(ms.map((m) => (m.stage === "playoff" ? `Playoff round ${m.playoffRound}` : `Round ${m.weekNumber}`)))].join(", ")}</span>
+              <span className="ml-2 font-normal text-muted">{[...new Set(ms.map((m) => roundLabel(m)))].join(", ")}</span>
             </h3>
             <ul className="divide-y divide-line">
               {ms.map((m) => {

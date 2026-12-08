@@ -5,7 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Check, Minus, Plus, X } from "lucide-react";
 import { ActionForm } from "@/components/admin-forms";
 import { holeWinner, matchPosition, netScore, positionLabel, type HoleOutcome, type Side } from "@/lib/league/match-play";
-import { confirmScorecard, finalizeMatch, reopenMatch, saveHoleScore } from "@/lib/scoring-actions";
+import { addPlayoffHole, confirmScorecard, finalizeMatch, reopenMatch, saveHoleScore } from "@/lib/scoring-actions";
 import { createClient } from "@/lib/supabase/client";
 
 export interface LiveHole {
@@ -33,6 +33,8 @@ interface Props {
   confirmedB: boolean;
   requireConfirmation: boolean;
   live: boolean;
+  /** Playoff matches can't end all square: sudden-death holes are added. */
+  playoff?: boolean;
 }
 
 function Dots({ n }: { n: number }) {
@@ -120,9 +122,16 @@ export function LiveScorecard(p: Props) {
     const nb = netScore(gb ?? null, p.strokesB[i] ?? 0);
     return { h, i, ga: ga ?? null, gb: gb ?? null, na, nb, winner: holeWinner(na, nb) };
   });
-  const outcomes: HoleOutcome[] = rows.filter((r) => r.h.sequence <= 9).map((r) => r.winner);
-  const position = matchPosition(outcomes);
-  const missing = rows.filter((r) => r.h.sequence <= 9 && (r.ga === null || r.gb === null)).length;
+  const total = p.playoff ? Math.max(9, rows.length) : 9;
+  const outcomes: HoleOutcome[] = rows.filter((r) => r.h.sequence <= total).map((r) => r.winner);
+  const position = matchPosition(outcomes, total);
+  const missing = rows.filter((r) => r.h.sequence <= total && (r.ga === null || r.gb === null)).length;
+  const suddenDeath = Boolean(p.playoff && position.complete && position.lead === 0);
+  const label = p.playoff && position.result && position.result.winner && total > 9
+    ? `${position.result.winner === "team_a" ? p.nameA : p.nameB} wins on hole ${total} (sudden death)`
+    : suddenDeath
+      ? `ALL SQUARE after ${total}: sudden death`
+      : positionLabel(position, p.nameA, p.nameB);
   const usesStrokes = p.strokesA.some((s) => s > 0) || p.strokesB.some((s) => s > 0);
   const sum = (xs: (number | null)[]) => (xs.every((x) => x !== null) ? xs.reduce((a, b) => (a as number) + (b as number), 0) : null);
 
@@ -130,7 +139,7 @@ export function LiveScorecard(p: Props) {
     <div className="space-y-4">
       {/* Match status */}
       <div className="sticky top-16 z-10 rounded-xl border border-line bg-white/95 px-4 py-3 shadow-sm backdrop-blur sm:px-5">
-        <p className="text-center font-display text-xl text-forest-900" aria-live="polite">{positionLabel(position, p.nameA, p.nameB)}</p>
+        <p className="text-center font-display text-xl text-forest-900" aria-live="polite">{label}</p>
         <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
           <div><p className="tabular text-lg font-semibold text-forest-900">{position.holesWonA}</p><p className="truncate text-muted">{p.nameA} won</p></div>
           <div><p className="tabular text-lg font-semibold text-forest-900">{position.halved}</p><p className="text-muted">Halved</p></div>
@@ -147,17 +156,18 @@ export function LiveScorecard(p: Props) {
       {/* Holes */}
       <ol className="space-y-2">
         {rows.map((r) => {
-          const running = matchPosition(outcomes.slice(0, r.i + 1).concat(Array(Math.max(0, 8 - r.i)).fill(null)));
+          const running = matchPosition(outcomes.slice(0, r.i + 1).concat(Array(Math.max(0, total - 1 - r.i)).fill(null)), total);
           return (
             <li key={r.h.sequence} className="rounded-xl border border-line bg-white">
               <div className="flex items-center justify-between border-b border-line px-4 py-2 text-xs text-muted sm:px-5">
                 <span>
+                  {r.h.sequence > 9 && <span className="mr-2 rounded bg-gold-100 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-gold-600">Playoff hole {r.h.sequence - 9}</span>}
                   <span className="mr-2 font-display text-lg text-forest-900">Hole {r.h.courseHoleNumber}</span>
                   Par {r.h.par ?? "–"} · SI {r.h.strokeIndex ?? "–"}
                 </span>
                 <span className="font-semibold uppercase tracking-wide">
                   {r.winner === null ? "" : r.winner === "halved" ? "Halved" : `${r.winner === "team_a" ? p.nameA : p.nameB} wins`}
-                  {r.winner !== null && r.h.sequence <= 9 && <span className="ml-2 text-forest-700">{running.lead === 0 ? "AS" : `${running.lead > 0 ? p.nameA : p.nameB} ${Math.abs(running.lead)} UP`}</span>}
+                  {r.winner !== null && r.h.sequence <= total && <span className="ml-2 text-forest-700">{running.lead === 0 ? "AS" : `${running.lead > 0 ? p.nameA : p.nameB} ${Math.abs(running.lead)} UP`}</span>}
                 </span>
               </div>
               {(["team_a", "team_b"] as const).map((side) => {
@@ -223,12 +233,19 @@ export function LiveScorecard(p: Props) {
             </ul>
             <p className="mt-2 text-xs text-muted">
               {missing > 0
-                ? `${missing} hole${missing === 1 ? "" : "s"} still need${missing === 1 ? "s" : ""} a score. A card can only be confirmed when both teams have a score on all 9 holes.`
-                : p.requireConfirmation
+                ? `${missing} hole${missing === 1 ? "" : "s"} still need${missing === 1 ? "s" : ""} a score. A card can only be confirmed when both teams have a score on every hole.`
+                : suddenDeath
+                  ? "A playoff match needs a winner. Add a sudden-death hole: it replays the nine from its first hole with the same strokes, until a team wins a hole."
+                  : p.requireConfirmation
                   ? "Both teams confirm, then the result becomes official. Changing any score clears the confirmations."
                   : "One team confirming makes the result official."}
             </p>
-            {open && missing === 0 && (
+            {open && suddenDeath && (p.canEditA || p.canEditB || p.isAdmin) && (
+              <div className="mt-3">
+                <ActionForm action={addPlayoffHole} hidden={{ match_id: p.matchId }} submitLabel="Add a sudden-death hole" variant="gold" />
+              </div>
+            )}
+            {open && missing === 0 && !suddenDeath && (
               <div className="mt-3 flex flex-wrap gap-3">
                 {p.viewerSide && !(p.viewerSide === "team_a" ? p.confirmedA : p.confirmedB) && (
                   <ActionForm action={confirmScorecard} hidden={{ match_id: p.matchId, side: p.viewerSide }} submitLabel={`Confirm for ${p.viewerSide === "team_a" ? p.nameA : p.nameB}`} variant="gold" />
