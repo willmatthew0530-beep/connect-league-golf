@@ -3,7 +3,7 @@
 import { useActionState, useMemo, useState } from "react";
 import { generateSchedule } from "@/lib/admin/schedule-actions";
 import type { ActionState } from "@/lib/admin/helpers";
-import { roundDates, roundsNeeded, type Frequency, type ScheduleFormat } from "@/lib/league/schedule";
+import { roundDates, roundsNeeded, type Frequency } from "@/lib/league/schedule";
 
 const INPUT = "block min-h-11 w-full rounded-lg border border-line bg-white px-3 text-base outline-none focus:border-forest-600 focus:ring-2 focus:ring-forest-100 sm:text-sm";
 const LABEL = "mb-1 block text-sm font-medium text-ink";
@@ -33,7 +33,7 @@ export function ScheduleGenerator({
   existingMatches: number;
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(generateSchedule, {});
-  const [format, setFormat] = useState<ScheduleFormat>("single");
+  const [format, setFormat] = useState<number>(3);
   const [frequency, setFrequency] = useState<Frequency>("weekly");
   const [first, setFirst] = useState(seasonStart);
   const [overrides, setOverrides] = useState<Record<number, string>>({});
@@ -57,11 +57,17 @@ export function ScheduleGenerator({
       <input type="hidden" name="season_id" value={seasonId} />
 
       <fieldset className="space-y-2">
-        <legend className={LABEL}>Format</legend>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Choice name="format" value="single" checked={format === "single"} onChange={() => setFormat("single")} title="Single round robin" detail={`Every team plays every other once · ${roundsNeeded(teamCount, "single")} rounds`} />
-          <Choice name="format" value="double" checked={format === "double"} onChange={() => setFormat("double")} title="Double round robin" detail={`Every team plays every other twice · ${roundsNeeded(teamCount, "double")} rounds`} />
+        <legend className={LABEL}>Times each pair of teams meets</legend>
+        <div className="grid grid-cols-4 gap-2">
+          {[1, 2, 3, 4].map((n) => (
+            <label key={n} className={`flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-lg border px-2 py-2 text-center ${format === n ? "border-forest-600 bg-forest-50" : "border-line bg-white"}`}>
+              <input type="radio" name="format" value={n} checked={format === n} onChange={() => { setFormat(n); setOverrides({}); }} className="sr-only" />
+              <span className="text-base font-semibold text-ink">{n}×</span>
+              <span className="text-xs text-muted">{roundsNeeded(teamCount, n)} rounds</span>
+            </label>
+          ))}
         </div>
+        <p className="text-xs text-muted">With {teamCount} teams, every round has {Math.floor(teamCount / 2)} match{Math.floor(teamCount / 2) === 1 ? "" : "es"}. Sides switch each time a pair meets again.</p>
       </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">

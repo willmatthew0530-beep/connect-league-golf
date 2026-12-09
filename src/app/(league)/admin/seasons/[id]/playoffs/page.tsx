@@ -9,7 +9,7 @@ import { confirmBracket, reopenSeeds } from "@/lib/admin/playoff-actions";
 import { getBracket, getCourses, getSeasonData, getSeasonRules } from "@/lib/data/league";
 import { formatMatchDate, formatTeeTime, signed } from "@/lib/league/dashboard";
 import { decidedByLabel } from "@/lib/league/standings";
-import { QUARTERFINALS, SLOT_INFO, SLOTS, schedulingOrder, type Slot } from "@/lib/league/playoffs";
+import { MATCHES_IN_ROUND, ROUND_NAMES, SEMIFINALS, SLOT_INFO, SLOTS, schedulingOrder, type Slot } from "@/lib/league/playoffs";
 import type { MatchStatus } from "@/lib/league/types";
 
 export const metadata = { title: "Playoffs" };
@@ -31,11 +31,11 @@ export default async function AdminPlayoffsPage({ params }: PageProps<"/admin/se
   const base = matches.filter((m) => m.stage === "regular" && m.status !== "cancelled").map((m) => m.date).sort().at(-1) ?? season.endDate;
   const counts = new Map<string, number>();
   for (const m of matches) if (m.stage === "regular" && m.teeTime) counts.set(m.teeTime.slice(0, 5), (counts.get(m.teeTime.slice(0, 5)) ?? 0) + 1);
-  const usual = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t]) => t).sort();
-  const times = usual.length >= 4 ? usual : ["17:00", "17:10", "17:20", "17:30"];
+  const usual = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([t]) => t).sort();
+  const times = usual.length >= 2 ? usual : ["17:00", "17:10"];
   const activeCourses = courses.filter((c) => c.isActive);
   const courseOptions = (activeCourses.length ? activeCourses : courses).map((c) => ({ value: c.id, label: c.name }));
-  const qfOrder = schedulingOrder((["QF1", "QF2", "QF3", "QF4"] as const).map((slot) => ({ slot: slot as Slot, seeds: QUARTERFINALS[slot] })));
+  const sfOrder = schedulingOrder((["SF1", "SF2"] as const).map((slot) => ({ slot: slot as Slot, seeds: SEMIFINALS[slot] })));
 
   const playoffMatches = SLOTS.map((slot) => ({ slot, view: data.slots[slot], match: matches.find((m) => m.bracketSlot === slot) ?? null }));
   const needStrokes = rules.handicap.mode === "calculated" && playoffMatches.some((p) => p.match && p.match.status === "scheduled");
@@ -75,14 +75,14 @@ export default async function AdminPlayoffsPage({ params }: PageProps<"/admin/se
                   action={confirmBracket}
                   hidden={{ season_id: season.id }}
                   submitLabel="Confirm bracket and lock seeds"
-                  confirm="Lock these seeds and create the quarterfinals? Seeds can only be reopened (with a reason) before any playoff golf is played."
+                  confirm="Lock these seeds and create the semifinals? Seeds can only be reopened (with a reason) before any playoff golf is played."
                 >
-                  {([1, 2, 3] as const).map((round) => {
-                    const n = round === 1 ? 4 : 2;
-                    const s = data.schedule?.[String(round) as "1" | "2" | "3"];
+                  {([1, 2] as const).map((round) => {
+                    const n = MATCHES_IN_ROUND[round];
+                    const s = data.schedule?.[String(round) as "1" | "2"];
                     return (
                       <fieldset key={round} className="rounded-lg border border-line p-3">
-                        <legend className="px-1 text-sm font-semibold text-ink">{round === 1 ? "Quarterfinals" : round === 2 ? "Semifinals" : "Championship and third place"}</legend>
+                        <legend className="px-1 text-sm font-semibold text-ink">{round === 1 ? ROUND_NAMES[1] : "Championship and third place"}</legend>
                         <div className="grid gap-3 sm:grid-cols-3">
                           <Field label="Date" name={`r${round}_date`} type="date" defaultValue={s?.date ?? addDays(base, 7 * round)} required />
                           <SelectField label="Course" name={`r${round}_course`} options={courseOptions} defaultValue={s?.courseId ?? courseOptions[0]?.value} required />
@@ -95,10 +95,8 @@ export default async function AdminPlayoffsPage({ params }: PageProps<"/admin/se
                         </div>
                         <p className="mt-2 text-xs text-muted">
                           {round === 1
-                            ? `Pick order by best seed: ${qfOrder.map((q) => `${SLOT_INFO[q.slot].short} (${q.seeds[0]} v ${q.seeds[1]})`).join(", ")}. Tee time 1 goes to the first.`
-                            : round === 2
-                              ? "The semifinal with the better seed in it takes tee time 1."
-                              : "The match with the better seed in it takes tee time 1, usually the championship."}
+                            ? `Pick order by best seed: ${sfOrder.map((q) => `${SLOT_INFO[q.slot].short} (${q.seeds[0]} v ${q.seeds[1]})`).join(", ")}. Tee time 1 goes to the first.`
+                            : "The match with the better seed in it takes tee time 1."}
                         </p>
                       </fieldset>
                     );
@@ -215,7 +213,7 @@ export default async function AdminPlayoffsPage({ params }: PageProps<"/admin/se
             })}
           </ol>
           <p className="border-t border-line px-4 py-2.5 text-xs text-muted sm:px-5">
-            {confirmed ? "Locked when the bracket was confirmed." : "From the current standings and tiebreakers. Quarterfinals: 1 v 8, 4 v 5, 2 v 7, 3 v 6."}
+            {confirmed ? "Locked when the bracket was confirmed." : "From the current standings and tiebreakers. Semifinals: 1 v 4 and 2 v 3."}
           </p>
         </Card>
       </div>

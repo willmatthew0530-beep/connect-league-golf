@@ -15,7 +15,7 @@ export const metadata = { title: "Season" };
 const TEAMS_PER_SEASON = 8;
 
 const NEXT_STEP: Record<string, { status: string; label: string; detail: string } | null> = {
-  draft: { status: "scheduled", label: "Publish season", detail: "Needs all 8 teams. After publishing, partners are locked for the season and the rules are frozen." },
+  draft: { status: "scheduled", label: "Publish season", detail: "Needs all 4 teams. After publishing, partners are locked for the season and the rules are frozen." },
   scheduled: { status: "active", label: "Start the season", detail: "Marks the season as in play. Needs a complete, balanced regular-season schedule." },
   active: null,
   playoffs: null,
@@ -56,7 +56,7 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
           <Card>
             <CardHeader title={`Teams · ${teams.length} of ${TEAMS_PER_SEASON}`} icon={<Flag className="size-4" />} />
             {teams.length === 0 ? (
-              <EmptyState title="No teams yet">Pair the 16 players into 8 teams using the form.</EmptyState>
+              <EmptyState title="No teams yet">Pair the 8 players into 4 teams using the form.</EmptyState>
             ) : (
               <ul className="divide-y divide-line">
                 {teams.map((t) => {

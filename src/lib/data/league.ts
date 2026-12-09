@@ -10,7 +10,7 @@ import {
 import type {
   AdminOverview, AdminPlayer, BracketData, IndividualRoundView, StatisticsView, AdminPlayerDetail, AdminSchedule, AdminSeason, CourseInfo, HandicapScore, MatchDetail, MatchEvent, MatchHandicapSnapshot, PlayerProfile, PlayerSummary, PlayoffEntry, Season, Team, TeamProfile, Viewer,
 } from "@/lib/league/types";
-import { buildBracket, seedsFromStandings, type Slot } from "@/lib/league/playoffs";
+import { buildBracket, seedsFromStandings, TEAMS_IN_BRACKET, type Slot } from "@/lib/league/playoffs";
 import { computeStandings, standingsProgression, standingsRules, type StandingsRules } from "@/lib/league/standings";
 import { toMatchSummaries, toSeason, toStandingRows, toStandingsMatches, toTeams } from "./mappers";
 import type { LeagueSource } from "./rows";
@@ -623,7 +623,7 @@ export const getBracket = cache(async (seasonId: string): Promise<BracketData | 
   const [{ teams, matches, standings }, bracketRow, seedRows, eventRows, courses, viewer] = await Promise.all([
     getSeasonData(seasonId), src.playoffBracket(seasonId), src.playoffSeeds(seasonId), src.playoffEvents(seasonId), getCourseRows(), getViewer(),
   ]);
-  const confirmed = bracketRow?.status === "confirmed" && seedRows.length === 8;
+  const confirmed = bracketRow?.status === "confirmed" && seedRows.length === TEAMS_IN_BRACKET;
   const regularMatches = matches.filter((m) => m.stage === "regular");
   const regular = {
     total: regularMatches.length,
@@ -634,7 +634,7 @@ export const getBracket = cache(async (seasonId: string): Promise<BracketData | 
     standings.map((r) => ({ teamId: r.team.id, rank: r.rank, tied: r.tied, matchesPlayed: r.matchesPlayed })),
     regular,
   );
-  const seeds = confirmed ? seedRows.map((r) => ({ seed: r.seed, teamId: r.team_id })) : teams.length === 8 ? projected.seeds : [];
+  const seeds = confirmed ? seedRows.map((r) => ({ seed: r.seed, teamId: r.team_id })) : teams.length === TEAMS_IN_BRACKET ? projected.seeds : [];
   const playoff = matches.filter((m) => m.stage === "playoff" && m.bracketSlot);
   const view = buildBracket(
     seeds,
@@ -677,7 +677,7 @@ export const getBracket = cache(async (seasonId: string): Promise<BracketData | 
     problems: projected.problems,
     regular,
     schedule: bracketRow?.schedule
-      ? (Object.fromEntries((["1", "2", "3"] as const).map((r) => {
+      ? (Object.fromEntries((["1", "2"] as const).map((r) => {
           const c = bracketRow.schedule[r];
           return [r, { date: c?.date ?? "", courseId: c?.course_id ?? "", courseName: course.get(c?.course_id ?? "") ?? "Course", startHole: Number(c?.start_hole ?? 1), teeTimes: c?.tee_times ?? [] }];
         })) as BracketData["schedule"])

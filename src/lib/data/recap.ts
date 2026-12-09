@@ -13,7 +13,7 @@ export interface RecapPage {
 }
 
 const weekName = (stage: "regular" | "playoff", week: number, round: number | null) =>
-  stage === "playoff" ? (["Quarterfinals", "Semifinals", "Finals"][(round ?? 1) - 1] ?? `Week ${week}`) : `Week ${week}`;
+  stage === "playoff" ? (["Semifinals", "Finals"][(round ?? 1) - 1] ?? `Week ${week}`) : `Week ${week}`;
 
 /** The recap for a week; with no week, the latest week that has a result. */
 export const getWeekRecap = cache(async (seasonId?: string, week?: number): Promise<RecapPage | null> => {

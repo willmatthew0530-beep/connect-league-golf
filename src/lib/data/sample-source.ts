@@ -32,9 +32,9 @@ function rng(seed: number) {
 function build(sampleMode: SampleMode) {
   // The playoff modes are a full season plus a bracket.
   const mode: "season" | "empty" = sampleMode === "empty" ? "empty" : "season";
-  const playoffDepth = sampleMode === "playoffs" ? 2 : sampleMode === "champion" || sampleMode === "history" ? 3 : 0;
-  const firstNames = ["Avery", "Blake", "Casey", "Drew", "Emerson", "Finley", "Gray", "Harper", "Indy", "Jordan", "Kai", "Logan", "Morgan", "Noel", "Oakley", "Parker"];
-  const lastNames = ["Sample", "Example", "Preview", "Demo", "Mockup", "Draft", "Placeholder", "Specimen", "Trial", "Model", "Pattern", "Sketch", "Outline", "Proof", "Study", "Test"];
+  const playoffDepth = sampleMode === "playoffs" ? 1 : sampleMode === "champion" || sampleMode === "history" ? 2 : 0;
+  const firstNames = ["Avery", "Blake", "Casey", "Drew", "Emerson", "Finley", "Gray", "Harper"];
+  const lastNames = ["Sample", "Example", "Preview", "Demo", "Mockup", "Draft", "Placeholder", "Specimen"];
   const players: PlayerRow[] = firstNames.map((f, i) => ({
     id: id("a", i + 1),
     user_id: null,
@@ -61,7 +61,7 @@ function build(sampleMode: SampleMode) {
   const next: SeasonRow = { id: id("5", 3), name: "2028 Season (sample)", start_date: "2028-05-04", end_date: "2028-08-31", status: "draft" };
   const seasons = sampleMode === "history" ? [next, season, past] : mode === "season" ? [season, past] : [season];
 
-  const teamNames = ["Birch", "Cedar", "Elm", "Fir", "Maple", "Oak", "Pine", "Willow"];
+  const teamNames = ["Birch", "Cedar", "Maple", "Pine"];
   const teams: TeamRow[] = teamNames.map((name, i) => ({
     id: id("f", i + 1),
     season_id: season.id,
@@ -85,21 +85,21 @@ function build(sampleMode: SampleMode) {
     pars.map((par, i) => ({ course_id: c.id, hole_number: i + 1, par, stroke_index: siOrder[i], yardage: null })),
   );
 
-  // Single round robin by the circle method: 7 weeks, 4 matches a week.
+  // Each pair meets three times: 9 weeks, 2 matches a week, front nine only.
   const matches: MatchRow[] = [];
   const scorecards: ScorecardRow[] = [];
   const rand = rng(42);
-  // Plays a season: a 7-week round robin, then (optionally) the bracket.
+  // Plays a season: a 9-week round robin, then (optionally) the bracket.
   function playSeason(sn: SeasonRow, sTeams: TeamRow[], prefix: string, year: number, firstDay: number, playedWeeks: number, playoffDepth: number) {
   const order = sTeams.map((t) => t.id);
   
-  for (let week = 1; week <= 7; week++) {
+  for (let week = 1; week <= 9; week++) {
     const date = new Date(Date.UTC(year, 4, firstDay + (week - 1) * 7)).toISOString().slice(0, 10);
-    for (let k = 0; k < 4; k++) {
-      const a = order[k];
-      const b = order[7 - k];
-      const course = courses[(week - 1) % 2];
-      const nine = week % 4 < 2 ? "front" : "back";
+    const swap = Math.floor((week - 1) / 3) % 2 === 1;
+    for (let k = 0; k < 2; k++) {
+      const [a, b] = swap ? [order[3 - k], order[k]] : [order[k], order[3 - k]];
+      const course = courses[(week + k) % 2];
+      const nine = "front";
       const mid = id(prefix + "b", week * 10 + k);
       const final = week <= playedWeeks;
       let aWon = 0, bWon = 0;
@@ -117,7 +117,7 @@ function build(sampleMode: SampleMode) {
       matches.push({
         id: mid, season_id: sn.id, stage: "regular", week_number: week, playoff_round: null,
         team_a_id: a, team_b_id: b, course_id: course.id, nine, start_hole: first, tee_id: null, match_date: date,
-        tee_time: `${17 + Math.floor(k / 2)}:${k % 2 === 0 ? "00" : "10"}:00`,
+        tee_time: "17:00:00",
         status: final ? "final" : "scheduled", team_a_strokes: 0, team_b_strokes: 0,
         winner_team_id: final && diff !== 0 ? (diff > 0 ? a : b) : null,
         team_a_holes_won: final ? aWon : null, team_b_holes_won: final ? bWon : null,
@@ -130,11 +130,10 @@ function build(sampleMode: SampleMode) {
   // Playoff bracket (sample playoff modes only).
   const bracket: PlayoffBracketRow | null = playoffDepth
     ? {
-        season_id: sn.id, status: "confirmed", confirmed_at: `${year}-06-18T22:00:00Z`, confirmed_by: "sample-viewer", reopened_at: null, reopen_reason: null,
+        season_id: sn.id, status: "confirmed", confirmed_at: `${year}-07-02T22:00:00Z`, confirmed_by: "sample-viewer", reopened_at: null, reopen_reason: null,
         schedule: {
-          "1": { date: `${year}-06-24`, course_id: courses[0].id, start_hole: 1, tee_times: ["17:00", "17:10", "17:20", "17:30"] },
-          "2": { date: `${year}-07-01`, course_id: courses[1].id, start_hole: 10, tee_times: ["17:00", "17:10"] },
-          "3": { date: `${year}-07-08`, course_id: courses[0].id, start_hole: 1, tee_times: ["16:30", "16:40"] },
+          "1": { date: `${year}-07-08`, course_id: courses[0].id, start_hole: 1, tee_times: ["17:00", "17:10"] },
+          "2": { date: `${year}-07-15`, course_id: courses[1].id, start_hole: 1, tee_times: ["16:30", "16:40"] },
         },
       }
     : null;
@@ -168,7 +167,7 @@ function build(sampleMode: SampleMode) {
       }
       const w = final ? (aWon > bWon ? a : b) : null;
       matches.push({
-        id: mid, season_id: sn.id, stage: "playoff", week_number: 7 + round, playoff_round: round, bracket_slot: slot,
+        id: mid, season_id: sn.id, stage: "playoff", week_number: 9 + round, playoff_round: round, bracket_slot: slot,
         team_a_id: a, team_b_id: b, course_id: cfg.course_id, nine: cfg.start_hole === 1 ? "front" : "back", start_hole: cfg.start_hole, tee_id: null,
         match_date: cfg.date, tee_time: `${cfg.tee_times[k]}:00`, status: final ? "final" : "scheduled", team_a_strokes: 0, team_b_strokes: 0,
         winner_team_id: w, team_a_holes_won: final ? aWon : null, team_b_holes_won: final ? bWon : null,
@@ -184,25 +183,18 @@ function build(sampleMode: SampleMode) {
       for (const t of [a, b]) playoffRows.push({ season_id: sn.id, team_id: t, seed: seedOf(t), round, match_id: mid, advancement_status: status(t) });
       if (w) playoffEvents.push({ id: playoffEvents.length + 2, season_id: sn.id, kind: slot === "F" ? "champion" : "advanced", match_id: mid, team_id: w, details: { slot }, reason: null, actor_id: null, created_at: `${cfg.date}T23:${String(10 + k).padStart(2, "0")}:00Z` });
     };
-    playoffEvents.push({ id: 1, season_id: sn.id, kind: "bracket_confirmed", match_id: null, team_id: null, details: null, reason: null, actor_id: "sample-viewer", created_at: `${year}-06-18T22:00:00Z` });
-    play("QF1", 1, team(1), team(8), true, 0);
-    play("QF3", 1, team(2), team(7), true, 1);
-    play("QF4", 1, team(3), team(6), true, 2);
-    play("QF2", 1, team(4), team(5), true, 3);
-    const sf = [
-      { slot: "SF1", x: winners.get("QF1")!.w, y: winners.get("QF2")!.w },
-      { slot: "SF2", x: winners.get("QF3")!.w, y: winners.get("QF4")!.w },
-    ].sort((p, q) => Math.min(seedOf(p.x), seedOf(p.y)) - Math.min(seedOf(q.x), seedOf(q.y)));
-    sf.forEach((m, k) => play(m.slot, 2, m.x, m.y, true, k));
-    const fin = playoffDepth >= 3;
-    play("F", 3, winners.get("SF1")!.w, winners.get("SF2")!.w, fin, 0);
-    play("3P", 3, winners.get("SF1")!.l, winners.get("SF2")!.l, fin, 1);
+    playoffEvents.push({ id: 1, season_id: sn.id, kind: "bracket_confirmed", match_id: null, team_id: null, details: null, reason: null, actor_id: "sample-viewer", created_at: `${year}-07-02T22:00:00Z` });
+    play("SF1", 1, team(1), team(4), true, 0);
+    play("SF2", 1, team(2), team(3), true, 1);
+    const fin = playoffDepth >= 2;
+    play("3P", 2, winners.get("SF1")!.l, winners.get("SF2")!.l, fin, 0);
+    play("F", 2, winners.get("SF1")!.w, winners.get("SF2")!.w, fin, 1);
   }
     return { bracket, seedRows, playoffRows, playoffEvents };
   }
 
-  const playedWeeks = playoffDepth ? 7 : mode === "season" ? 5 : 0;
-  const pastPlay = mode === "season" ? playSeason(past, pastTeams, "7", 2026, 7, 7, 3) : null;
+  const playedWeeks = playoffDepth ? 9 : mode === "season" ? 5 : 0;
+  const pastPlay = mode === "season" ? playSeason(past, pastTeams, "7", 2026, 7, 9, 2) : null;
   const { bracket, seedRows, playoffRows, playoffEvents } = playSeason(season, teams, "", 2027, 6, playedWeeks, playoffDepth);
 
   const standings: StandingDbRow[] = teams.map((t) => {
@@ -255,7 +247,7 @@ function build(sampleMode: SampleMode) {
   if (mode === "season") {
     [past, season].forEach((sn, si) => {
       const dates = matches.filter((m) => m.season_id === sn.id && m.stage === "regular" && m.status === "final").map((m) => m.match_date);
-      players.slice(0, 12).forEach((p, i) => {
+      players.forEach((p, i) => {
         const count = 1 + ((i + si) % 4);
         for (let r = 0; r < count; r++) {
           const course = courses[r % 2];
@@ -295,8 +287,8 @@ function build(sampleMode: SampleMode) {
     const picks: [number, string | null, string | null, string][] = [
       [0, champ.player_1_id, null, "Anchored the championship run"],
       [1, null, sTeams[2].id, "First in the regular season"],
-      [3, sTeams[5].player_2_id, null, "Index 6.1 at season end"],
-      [6, champ.player_2_id, null, "3-0 in the playoffs"],
+      [3, sTeams[3].player_2_id, null, "Index 6.1 at season end"],
+      [6, champ.player_2_id, null, "2-0 in the playoffs"],
     ];
     picks.slice(0, awardCount).forEach(([t, player, team, citation], k) =>
       awards.push({ id: id(sn.id.slice(-1) + "ab", k + 1), season_id: sn.id, award_type_id: awardTypes[t].id, award_name: awardTypes[t].name, player_id: player, team_id: team, citation, method: k % 2 ? "manual" : "suggested", awarded_at: at }));
@@ -312,7 +304,7 @@ function build(sampleMode: SampleMode) {
   // Social (invented).
   if (mode === "season") {
     teams[0].description = "Two early risers who never miss a fairway, or so they claim.";
-    teams[4].description = "Back for another season after last year's title run.";
+    teams[3].description = "Back for another season after last year's title run.";
   }
   const announcements: AnnouncementRow[] = mode === "season" ? [
     { id: id("a1", 1), title: "Season dinner on the patio", body: "Join us after the final regular-season round for burgers on the clubhouse patio. Partners welcome. Let the commissioner know by Friday if you're coming.", pinned: true, author_id: "sample-viewer", created_at: "2027-06-10T14:00:00Z", updated_at: "2027-06-10T14:00:00Z" },
@@ -330,8 +322,8 @@ function build(sampleMode: SampleMode) {
     { id: 5, kind: "match_reminder", title: "Tomorrow: Week 6: Team Birch vs Team Pine", body: "Thursday, June 10 at 5:00 PM at Course B (sample), starting on hole 1.", link: "/matches", read_at: null, created_at: "2027-06-09T13:00:00Z" },
     { id: 4, kind: "announcement", title: "Season dinner on the patio", body: "Join us after the final regular-season round for burgers on the clubhouse patio.", link: "/clubhouse", read_at: null, created_at: "2027-06-10T14:00:00Z" },
     { id: 3, kind: "weekly_recap", title: "Week 5 recap", body: "Results, the biggest upset, standings movement and next week's matchups.", link: `/clubhouse/recap?season=${season.id}&week=5`, read_at: "2027-06-04T12:00:00Z", created_at: "2027-06-03T23:50:00Z" },
-    { id: 2, kind: "result_mine", title: "Final: Week 5: Team Birch vs Team Fir", body: "Team Birch won 3 up.", link: "/matches", read_at: "2027-06-04T12:00:00Z", created_at: "2027-06-03T23:20:00Z" },
-    { id: 1, kind: "schedule_change", title: "Schedule change: Week 4: Team Birch vs Team Oak", body: "Now Thursday, May 27 at 5:10 PM at Course B (sample).", link: "/matches", read_at: "2027-05-25T12:00:00Z", created_at: "2027-05-24T18:00:00Z" },
+    { id: 2, kind: "result_mine", title: "Final: Week 5: Team Birch vs Team Maple", body: "Team Birch won 3 up.", link: "/matches", read_at: "2027-06-04T12:00:00Z", created_at: "2027-06-03T23:20:00Z" },
+    { id: 1, kind: "schedule_change", title: "Schedule change: Week 4: Team Birch vs Team Cedar", body: "Now Thursday, May 27 at 5:00 PM at Course B (sample).", link: "/matches", read_at: "2027-05-25T12:00:00Z", created_at: "2027-05-24T18:00:00Z" },
   ] : [];
 
   // A few audit entries shaped like the real log, so the page has something to show.

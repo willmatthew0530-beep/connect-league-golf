@@ -183,14 +183,3 @@ export function teamPlayersLabel(team: Team): string {
   return `${playerName(team.players[0])} & ${playerName(team.players[1])}`;
 }
 
-/** Quarterfinal pairings for an 8-team bracket by seed: 1v8, 4v5, 2v7, 3v6 (bracket order). */
-export function quarterfinalPairs<T>(seeded: T[]): [{ seed: number; team: T }, { seed: number; team: T }][] {
-  if (seeded.length < 8) return [];
-  const s = (n: number) => ({ seed: n, team: seeded[n - 1] });
-  return [
-    [s(1), s(8)],
-    [s(4), s(5)],
-    [s(2), s(7)],
-    [s(3), s(6)],
-  ];
-}

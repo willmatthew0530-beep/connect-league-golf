@@ -26,7 +26,7 @@ export default async function PlayersPage({ searchParams }: PageProps<"/players"
       <PageHeader
         eyebrow={season?.name}
         title="Players"
-        description="Sixteen players in eight permanent partnerships. Tap a player for their profile."
+        description="Eight players in four permanent partnerships. Tap a player for their profile."
         action={inactiveCount > 0 ? (
           <Link href={includeInactive ? "/players" : "/players?show=all"} className="text-sm font-medium text-forest-700 hover:text-forest-900">
             {includeInactive ? "Hide former players" : `Show former players (${inactiveCount})`}

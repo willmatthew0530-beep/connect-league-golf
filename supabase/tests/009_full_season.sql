@@ -1,9 +1,10 @@
 -- End-to-end: a whole season run through the real database as the real
--- users. 16 invited players sign up, the commissioner sets up 8 permanent
--- teams and the 28-match schedule, players enter and confirm their own
--- scores (one match with strokes), standings and statistics are checked
--- against hand-worked totals, the 8-team playoff is played to a champion
--- (including a sudden-death hole), and the season is archived and locked.
+-- users. 8 invited players sign up, the commissioner sets up 4 permanent
+-- teams and an 18-match schedule (each pair meets three times), players
+-- enter and confirm their own scores (one match with strokes), standings
+-- and statistics are checked against hand-worked totals, the 4-team
+-- playoff is played to a champion (including a sudden-death hole), and the
+-- season is archived and locked.
 -- Then a security sweep. Rolled back at the end.
 --
 -- The designed results (holes won by team A and team B in each match) are
@@ -56,7 +57,7 @@ begin
   perform set_config('request.jwt.claim.sub', '', true);
 end $$;
 
--- Ids: player n (1-16), the account of player n, team n (1-8).
+-- Ids: player n (1-8), the account of player n, team n (1-4).
 create function tests.player(n integer) returns uuid language sql immutable as $$ select ('00000000-0000-0000-0000-0000000001' || lpad(n::text, 2, '0'))::uuid $$;
 create function tests.account(n integer) returns uuid language sql immutable as $$ select ('00000000-0000-0000-0000-0000000009' || lpad(n::text, 2, '0'))::uuid $$;
 create function tests.team(n integer) returns uuid language sql immutable as $$ select ('00000000-0000-0000-0000-0000000002' || lpad(n::text, 2, '0'))::uuid $$;
@@ -75,7 +76,7 @@ grant usage on schema tests to anon, authenticated;
 grant execute on all functions in schema tests to anon, authenticated;
 
 -- ===========================================================================
--- 1. Registration: the commissioner, 16 players, then invitations
+-- 1. Registration: the commissioner, 8 players, then invitations
 -- ===========================================================================
 
 insert into auth.users (id, email) values (tests.admin(), 'commissioner@example.com');
@@ -83,13 +84,13 @@ update public.profiles set role = 'admin', is_active = true where id = tests.adm
 
 select tests.as_user(tests.admin());
 insert into public.players (id, first_name, last_name, email)
-select tests.player(g), 'Player', 'No. ' || g, 'player' || g || '@example.com' from generate_series(1, 16) g;
+select tests.player(g), 'Player', 'No. ' || g, 'player' || g || '@example.com' from generate_series(1, 8) g;
 select tests.reset();
 
-select tests.ok((select count(*) = 16 and count(user_id) = 0 from public.players), 'the commissioner adds 16 players, none signed up yet');
+select tests.ok((select count(*) = 8 and count(user_id) = 0 from public.players), 'the commissioner adds 8 players, none signed up yet');
 
 -- Accepting an invitation creates the account; it links to the player by email.
-insert into auth.users (id, email) select tests.account(g), 'Player' || g || '@Example.com' from generate_series(1, 16) g;
+insert into auth.users (id, email) select tests.account(g), 'Player' || g || '@Example.com' from generate_series(1, 8) g;
 select tests.ok((select bool_and(p.user_id = tests.account(right(p.id::text, 2)::integer)) from public.players p),
   'each invited player''s account links to their player record, ignoring email case');
 select tests.ok((select bool_and(is_active) from public.profiles where id in (select user_id from public.players)),
@@ -100,21 +101,24 @@ insert into auth.users (id, email) values (tests.stranger(), 'stranger@example.c
 select tests.ok((select not is_active from public.profiles where id = tests.stranger()), 'an uninvited account starts switched off');
 
 -- ===========================================================================
--- 2. Courses, season, 8 permanent teams, 28-match schedule
+-- 2. Courses, season, 4 permanent teams, 18-match schedule
 -- ===========================================================================
 
--- The schedule the app's generator produces for these 8 teams (single round
--- robin, two courses split each round, front and back nines alternating).
+-- The schedule the app's generator produces for these 4 teams (each pair
+-- meets three times, two courses, one match on each every week, front nine).
+-- ha / hb: holes won by team A / team B in the designed result.
 create table tests.plan (round integer, a integer, b integer, course text, start_hole integer, tee time, ha integer, hb integer);
 grant select on tests.plan to authenticated;
 insert into tests.plan values
- (1,3,6,'EAST',1,'17:00',4,2),(1,5,4,'EAST',1,'17:10',3,3),(1,1,8,'WEST',1,'17:00',5,1),(1,7,2,'WEST',1,'17:10',2,4),
- (2,2,5,'EAST',10,'17:00',4,3),(2,7,1,'EAST',10,'17:10',3,5),(2,4,3,'WEST',10,'17:00',3,2),(2,6,8,'WEST',10,'17:10',2,2),
- (3,8,4,'EAST',1,'17:00',1,4),(3,3,2,'EAST',1,'17:10',4,3),(3,5,7,'WEST',1,'17:00',4,1),(3,1,6,'WEST',1,'17:10',6,0),
- (4,7,3,'EAST',10,'17:00',4,2),(4,2,8,'EAST',10,'17:10',5,1),(4,5,1,'WEST',10,'17:00',4,3),(4,4,6,'WEST',10,'17:10',3,3),
- (5,1,4,'EAST',1,'17:00',4,2),(5,8,7,'EAST',1,'17:10',2,4),(5,6,2,'WEST',1,'17:00',1,3),(5,3,5,'WEST',1,'17:10',3,3),
- (6,7,6,'EAST',10,'17:00',2,4),(6,5,8,'EAST',10,'17:10',5,0),(6,2,4,'WEST',10,'17:00',4,2),(6,3,1,'WEST',10,'17:10',4,3),
- (7,1,2,'EAST',1,'17:00',2,2),(7,6,5,'EAST',1,'17:10',3,2),(7,8,3,'WEST',1,'17:00',1,5),(7,4,7,'WEST',1,'17:10',3,1);
+ (1,3,2,'EAST',1,'17:00',4,2),(1,1,4,'WEST',1,'17:00',5,1),
+ (2,2,4,'EAST',1,'17:00',4,3),(2,3,1,'WEST',1,'17:00',2,4),
+ (3,4,3,'EAST',1,'17:00',3,3),(3,1,2,'WEST',1,'17:00',3,2),
+ (4,2,3,'EAST',1,'17:00',3,4),(4,4,1,'WEST',1,'17:00',2,4),
+ (5,4,2,'EAST',1,'17:00',2,5),(5,1,3,'WEST',1,'17:00',3,3),
+ (6,3,4,'EAST',1,'17:00',5,1),(6,2,1,'WEST',1,'17:00',4,3),
+ (7,1,4,'EAST',1,'17:00',6,0),(7,3,2,'WEST',1,'17:00',2,3),
+ (8,3,1,'EAST',1,'17:00',4,2),(8,2,4,'WEST',1,'17:00',2,2),
+ (9,1,2,'EAST',1,'17:00',2,2),(9,4,3,'WEST',1,'17:00',1,4);
 
 select tests.as_user(tests.admin());
 insert into public.courses (id, name) values (tests.course('EAST'), 'East'), (tests.course('WEST'), 'West');
@@ -129,27 +133,28 @@ from unnest(array['EAST', 'WEST']) c, generate_series(1, 18) h;
 insert into public.seasons (id, name, start_date, end_date, status) values (tests.season(), '2027 Test Season', '2027-05-01', '2027-09-30', 'draft');
 
 insert into public.teams (id, season_id, name, slug, player_1_id, player_2_id)
-select tests.team(g), tests.season(), 'Team ' || g, 'team-' || g, tests.player(g * 2 - 1), tests.player(g * 2) from generate_series(1, 7) g;
-select tests.fails($$update public.seasons set status = 'scheduled' where id = tests.season()$$, 'exactly 8 teams', 'a season cannot be published with 7 teams');
-select tests.fails($$insert into public.teams (season_id, name, slug, player_1_id, player_2_id) values (tests.season(), 'Dup', 'dup', tests.player(1), tests.player(15))$$,
+select tests.team(g), tests.season(), 'Team ' || g, 'team-' || g, tests.player(g * 2 - 1), tests.player(g * 2) from generate_series(1, 3) g;
+select tests.fails($$update public.seasons set status = 'scheduled' where id = tests.season()$$, 'exactly 4 teams', 'a season cannot be published with 3 teams');
+select tests.fails($$insert into public.teams (season_id, name, slug, player_1_id, player_2_id) values (tests.season(), 'Dup', 'dup', tests.player(1), tests.player(7))$$,
   '', 'a player cannot be on two teams in a season');
-insert into public.teams (id, season_id, name, slug, player_1_id, player_2_id) values (tests.team(8), tests.season(), 'Team 8', 'team-8', tests.player(15), tests.player(16));
-select tests.fails($$insert into public.teams (season_id, name, slug, player_1_id, player_2_id) values (tests.season(), 'Ninth', 'ninth', tests.player(1), tests.player(2))$$,
-  '', 'a ninth team is refused');
-select tests.ok((select count(*) = 16 from public.team_rosters where season_id = tests.season()), 'all 16 players are on exactly one team');
+insert into public.teams (id, season_id, name, slug, player_1_id, player_2_id) values (tests.team(4), tests.season(), 'Team 4', 'team-4', tests.player(7), tests.player(8));
+select tests.fails($$insert into public.teams (season_id, name, slug, player_1_id, player_2_id) values (tests.season(), 'Fifth', 'fifth', tests.player(1), tests.player(2))$$,
+  'exactly 4', 'a fifth team is refused');
+select tests.ok((select count(*) = 8 from public.team_rosters where season_id = tests.season()), 'all 8 players are on exactly one team');
 
 insert into public.matches (season_id, week_number, team_a_id, team_b_id, course_id, start_hole, match_date, tee_time)
 select tests.season(), round, tests.team(a), tests.team(b), tests.course(course), start_hole, date '2027-05-06' + (round - 1) * 7, tee from tests.plan;
 
-select tests.ok((select count(*) = 28 from public.matches where season_id = tests.season()), '28 regular-season matches');
-select tests.ok((select bool_and(n = 4) from (select count(*) n from public.matches where season_id = tests.season() group by week_number) w),
-  'four matches in each of the seven rounds');
-select tests.ok((select count(distinct least(team_a_id::text, team_b_id::text) || greatest(team_a_id::text, team_b_id::text)) = 28 from public.matches where season_id = tests.season()),
-  'every pair of teams meets exactly once');
-select tests.ok((select count(*) = 9 * 28 from public.scorecards s join public.matches m on m.id = s.match_id where m.season_id = tests.season()),
+select tests.ok((select count(*) = 18 from public.matches where season_id = tests.season()), '18 regular-season matches');
+select tests.ok((select count(*) = 9 and bool_and(n = 2) from (select count(*) n from public.matches where season_id = tests.season() group by week_number) w),
+  'two matches in each of the nine rounds');
+select tests.ok((select count(*) = 6 and bool_and(n = 3) from (select count(*) n from public.matches where season_id = tests.season()
+                 group by least(team_a_id::text, team_b_id::text), greatest(team_a_id::text, team_b_id::text)) p),
+  'every pair of teams meets exactly three times');
+select tests.ok((select count(*) = 9 * 18 from public.scorecards s join public.matches m on m.id = s.match_id where m.season_id = tests.season()),
   'every match gets a 9-hole scorecard automatically');
-select tests.ok((select bool_and(course_hole_number = hole_sequence + 9) from public.scorecards s join public.matches m on m.id = s.match_id where m.season_id = tests.season() and m.start_hole = 10),
-  'back-nine matches score holes 10 to 18');
+select tests.ok((select bool_and(course_hole_number = hole_sequence) from public.scorecards s join public.matches m on m.id = s.match_id where m.season_id = tests.season()),
+  'front-nine matches score holes 1 to 9');
 
 update public.seasons set status = 'scheduled' where id = tests.season();
 select tests.fails($$update public.teams set player_2_id = tests.player(3) where id = tests.team(1)$$, 'permanent', 'partners are permanent once the season is published');
@@ -186,10 +191,10 @@ create function tests.match_of(r integer, a integer) returns uuid language sql a
 grant execute on function tests.match_of(integer, integer) to authenticated;
 
 -- A player cannot enter the other team's scores, or scores in a match they're not in.
-select tests.as_user(tests.account(5));  -- team 3 (team A in round 1 vs team 6)
+select tests.as_user(tests.account(5));  -- team 3 (team A in round 1 vs team 2)
 select tests.ok(tests.blocked(format('update public.scorecards set team_b_gross = 3 where match_id = %L', tests.match_of(1, 3))),
   'a player cannot enter the other team''s scores');
-select tests.ok(tests.blocked(format('update public.scorecards set team_a_gross = 3 where match_id = %L', tests.match_of(1, 5))),
+select tests.ok(tests.blocked(format('update public.scorecards set team_a_gross = 3 where match_id = %L', tests.match_of(1, 1))),
   'a player cannot enter scores in another pair''s match');
 select tests.ok(tests.blocked(format('update public.matches set team_a_strokes = 9 where id = %L', tests.match_of(1, 3))),
   'a player cannot give their team strokes');
@@ -198,38 +203,38 @@ select tests.ok(tests.blocked(format('update public.matches set status = ''final
 select tests.fails(format('select public.admin_finalize_match(%L)', tests.match_of(1, 3)), 'Only an admin', 'a player cannot make a result official');
 select tests.reset();
 
--- The handicap match: round 7, team 1 (A) v team 2 (B) on East front nine.
+-- The handicap match: round 9, team 1 (A) v team 2 (B) on East front nine.
 -- Team 2 receives 3 strokes: one on each of the three hardest holes of the
 -- nine (stroke index 1, 3, 5 = holes 4, 2, 6).
 select tests.as_user(tests.admin());
-update public.matches set team_b_strokes = 3 where id = tests.match_of(7, 1);
+update public.matches set team_b_strokes = 3 where id = tests.match_of(9, 1);
 select tests.reset();
 
-select tests.play(tests.match_of(round, a), ha, hb) from tests.plan where not (round = 7 and a = 1);
+select tests.play(tests.match_of(round, a), ha, hb) from tests.plan where not (round = 9 and a = 1);
 
 select tests.as_user(tests.captain(tests.team(1)));
-update public.scorecards set team_a_gross = (array[4, 4, 3, 5, 4, 4, 3, 4, 5])[hole_sequence] where match_id = tests.match_of(7, 1);
+update public.scorecards set team_a_gross = (array[4, 4, 3, 5, 4, 4, 3, 4, 5])[hole_sequence] where match_id = tests.match_of(9, 1);
 select tests.reset();
 select tests.as_user(tests.captain(tests.team(2)));
-update public.scorecards set team_b_gross = (array[5, 5, 3, 5, 4, 4, 4, 4, 5])[hole_sequence] where match_id = tests.match_of(7, 1);
+update public.scorecards set team_b_gross = (array[5, 5, 3, 5, 4, 4, 4, 4, 5])[hole_sequence] where match_id = tests.match_of(9, 1);
 select tests.reset();
 select tests.ok(
-  (select array_agg(team_b_net::integer order by hole_sequence) = array[5, 4, 3, 4, 4, 3, 4, 4, 5] from public.scorecards where match_id = tests.match_of(7, 1)),
+  (select array_agg(team_b_net::integer order by hole_sequence) = array[5, 4, 3, 4, 4, 3, 4, 4, 5] from public.scorecards where match_id = tests.match_of(9, 1)),
   'strokes fall on stroke index 1, 3 and 5 (holes 4, 2 and 6) and net scores are gross minus strokes');
 select tests.ok(
   (select array_agg(coalesce(hole_winner::text, '-') order by hole_sequence) = array['team_a', 'halved', 'halved', 'team_b', 'halved', 'team_b', 'team_a', 'halved', 'halved']
-     from public.scorecards where match_id = tests.match_of(7, 1)),
+     from public.scorecards where match_id = tests.match_of(9, 1)),
   'the lower net score wins each hole; equal nets halve it');
 
 select tests.as_user(tests.captain(tests.team(2)));
-select tests.ok(public.confirm_scorecard(tests.match_of(7, 1)) = 'submitted', 'one team confirming does not make the result official');
+select tests.ok(public.confirm_scorecard(tests.match_of(9, 1)) = 'submitted', 'one team confirming does not make the result official');
 select tests.reset();
 select tests.as_user(tests.account(2));  -- the other player on team 1
-select tests.ok(public.confirm_scorecard(tests.match_of(7, 1)) = 'final', 'the second team confirming makes it final');
+select tests.ok(public.confirm_scorecard(tests.match_of(9, 1)) = 'final', 'the second team confirming makes it final');
 select tests.reset();
 select tests.ok(
   (select winner_team_id is null and team_a_holes_won = 2 and team_b_holes_won = 2 and result_margin = 'All square' and team_a_points = 1 and team_b_points = 1
-     from public.matches where id = tests.match_of(7, 1)),
+     from public.matches where id = tests.match_of(9, 1)),
   'with strokes, 39 gross v 36 is a halved match (2 holes each), 1 point each');
 
 -- Every designed result came out as planned.
@@ -240,7 +245,7 @@ select tests.ok(
                    and m.team_b_points = case when p.hb > p.ha then 2 when p.ha = p.hb then 1 else 0 end
                    and m.result_margin = case when p.ha = p.hb then 'All square' else abs(p.ha - p.hb) || ' UP' end)
      from tests.plan p join public.matches m on m.id = tests.match_of(p.round, p.a)),
-  'all 28 results: holes won, winner, margin and points (win 2, halve 1, loss 0) match the design');
+  'all 18 results: holes won, winner, margin and points (win 2, halve 1, loss 0) match the design');
 
 -- A final result is locked for players.
 select tests.as_user(tests.captain(tests.team(3)));
@@ -255,39 +260,37 @@ select tests.reset();
 -- team: matches, W, L, T, points, holes won, hole differential (holes won - lost; ranked in the app)
 create table tests.expected (team integer, mp integer, w integer, l integer, t integer, pts numeric, hw integer, hd integer);
 insert into tests.expected values
- (1, 7, 4, 2, 1, 9, 28, 12), (2, 7, 5, 1, 1, 11, 25, 10), (3, 7, 4, 2, 1, 9, 24, 5), (4, 7, 3, 2, 2, 8, 20, 2),
- (5, 7, 3, 2, 2, 8, 24, 7), (6, 7, 2, 3, 2, 6, 15, -7), (7, 7, 2, 5, 0, 4, 17, -7), (8, 7, 0, 6, 1, 1, 8, -22);
+ (1, 9, 5, 2, 2, 12, 32, 12), (2, 9, 4, 3, 2, 10, 27, 2), (3, 9, 5, 2, 2, 12, 31, 9), (4, 9, 0, 7, 2, 2, 15, -23);
 select tests.ok(
   (select bool_and(s.matches_played = e.mp and s.wins = e.w and s.losses = e.l and s.ties = e.t and s.points = e.pts
                    and s.holes_won = e.hw and s.match_differential = e.w - e.l)
      from tests.expected e join public.standings s on s.team_id = tests.team(e.team) and s.season_id = tests.season()),
-  'standings table: played, wins, losses, halves, points, holes won and match differential (wins - losses) match the hand count for all 8 teams');
+  'standings table: played, wins, losses, halves, points, holes won and match differential (wins - losses) match the hand count for all 4 teams');
 
--- Team 8: 7 rounds, 8 birdies (holes won), every other hole a par.
--- Gross 36 - holes won each round: 35, 34, 35, 35, 34, 36, 35 = 244, average 34.86, low 34.
+-- Team 4: 9 rounds, 15 birdies (holes won), every other hole a par.
+-- Gross 36 - holes won each round: 35, 33, 33, 34, 34, 35, 36, 34, 35 = 309, average 34.33, low 33.
 select tests.ok(
-  (select bool_and(rounds_played = 7 and average_score = 34.86 and lowest_score = 34 and birdies = 8 and pars = 55 and wins = 0 and losses = 6 and ties = 1)
-     from public.player_statistics where season_id = tests.season() and player_id in (tests.player(15), tests.player(16))),
-  'both team 8 players: 7 rounds, average 34.86, low 34, 8 birdies, 55 pars, 0-6-1');
+  (select bool_and(rounds_played = 9 and average_score = 34.33 and lowest_score = 33 and birdies = 15 and pars = 66 and wins = 0 and losses = 7 and ties = 2)
+     from public.player_statistics where season_id = tests.season() and player_id in (tests.player(7), tests.player(8))),
+  'both team 4 players: 9 rounds, average 34.33, low 33, 15 birdies, 66 pars, 0-7-2');
 -- Team 2 in the handicap match shot 39 gross: its average includes it.
--- Team 2 holes won: 4, 4, 3, 5, 3, 4, (39 gross) -> 32, 32, 33, 31, 33, 32, 39 = 232 / 7 = 33.14.
+-- Team 2 holes won: 2, 4, 2, 3, 5, 4, 3, 2, (39 gross) -> 34, 32, 34, 33, 31, 32, 33, 34, 39 = 302 / 9 = 33.56.
 select tests.ok(
-  (select average_score = 33.14 and lowest_score = 31 and birdies = 23 from public.player_statistics where season_id = tests.season() and player_id = tests.player(3)),
-  'team 2: statistics use gross scores (average 33.14, low 31, 23 birdies)');
+  (select average_score = 33.56 and lowest_score = 31 and birdies = 25 from public.player_statistics where season_id = tests.season() and player_id = tests.player(3)),
+  'team 2: statistics use gross scores (average 33.56, low 31, 25 birdies)');
 
 -- ===========================================================================
--- 5. Playoffs: seeds from the standings, quarterfinals to champion
+-- 5. Playoffs: seeds from the standings, semifinals to champion
 -- ===========================================================================
 
 -- Seeds as the app ranks them (see season-simulation.test.ts):
--- 1 T2 (11), 2 T3 (9, beat T1 head to head), 3 T1 (9), 4 T5 (8, level with
--- T4 on head to head and match record; better hole differential), 5 T4, 6 T6, 7 T7, 8 T8.
-create function tests.seeds() returns uuid[] language sql as $$ select array[tests.team(2), tests.team(3), tests.team(1), tests.team(5), tests.team(4), tests.team(6), tests.team(7), tests.team(8)] $$;
+-- 1 T1 (12 points, level with T3 on head to head and match record; better
+-- hole differential, +12 v +9), 2 T3 (12), 3 T2 (10), 4 T4 (2).
+create function tests.seeds() returns uuid[] language sql as $$ select array[tests.team(1), tests.team(3), tests.team(2), tests.team(4)] $$;
 create function tests.pschedule() returns jsonb language sql as $$
   select jsonb_build_object(
-    '1', jsonb_build_object('date', '2027-06-24', 'course_id', tests.course('EAST'), 'start_hole', 1, 'tee_times', jsonb_build_array('17:00', '17:10', '17:20', '17:30')),
-    '2', jsonb_build_object('date', '2027-07-01', 'course_id', tests.course('WEST'), 'start_hole', 10, 'tee_times', jsonb_build_array('17:00', '17:10')),
-    '3', jsonb_build_object('date', '2027-07-08', 'course_id', tests.course('EAST'), 'start_hole', 1, 'tee_times', jsonb_build_array('17:00', '17:10'))) $$;
+    '1', jsonb_build_object('date', '2027-07-08', 'course_id', tests.course('EAST'), 'start_hole', 1, 'tee_times', jsonb_build_array('17:00', '17:10')),
+    '2', jsonb_build_object('date', '2027-07-15', 'course_id', tests.course('WEST'), 'start_hole', 1, 'tee_times', jsonb_build_array('17:00', '17:10'))) $$;
 -- Admin scoring for playoff matches: same pattern as tests.play.
 create function tests.pscore(s text, ha integer, hb integer) returns void language sql as $$
   update public.scorecards sc set
@@ -304,49 +307,38 @@ select tests.reset();
 select tests.as_user(tests.admin());
 select public.confirm_playoff_bracket(tests.season(), tests.seeds(), tests.pschedule());
 select tests.ok(
-  (select team_a_id = tests.team(2) and team_b_id = tests.team(8) from public.matches where id = tests.slot('QF1'))
-  and (select team_a_id = tests.team(5) and team_b_id = tests.team(4) from public.matches where id = tests.slot('QF2'))
-  and (select team_a_id = tests.team(3) and team_b_id = tests.team(7) from public.matches where id = tests.slot('QF3'))
-  and (select team_a_id = tests.team(1) and team_b_id = tests.team(6) from public.matches where id = tests.slot('QF4')),
-  'quarterfinals: 1 v 8 (T2-T8), 4 v 5 (T5-T4), 2 v 7 (T3-T7), 3 v 6 (T1-T6)');
+  (select team_a_id = tests.team(1) and team_b_id = tests.team(4) from public.matches where id = tests.slot('SF1'))
+  and (select team_a_id = tests.team(3) and team_b_id = tests.team(2) from public.matches where id = tests.slot('SF2'))
+  and (select count(*) = 2 from public.matches where season_id = tests.season() and stage = 'playoff'),
+  'semifinals: 1 v 4 (T1-T4) and 2 v 3 (T3-T2)');
 
-select tests.pscore('QF1', 4, 1); select public.admin_finalize_match(tests.slot('QF1'));
-select tests.pscore('QF3', 1, 3); select public.admin_finalize_match(tests.slot('QF3'));  -- 7 seed upsets 2
-select tests.pscore('QF4', 3, 2); select public.admin_finalize_match(tests.slot('QF4'));
-select tests.pscore('QF2', 2, 2);
-select tests.fails($$select public.admin_finalize_match(tests.slot('QF2'))$$, 'sudden-death', 'a quarterfinal cannot end all square');
-select tests.ok(public.add_playoff_hole(tests.slot('QF2')) = 10, 'sudden death adds a 10th hole');
-select tests.ok((select course_hole_number = 1 from public.scorecards where match_id = tests.slot('QF2') and hole_sequence = 10), 'the playoff hole replays hole 1');
-update public.scorecards set team_a_gross = 5, team_b_gross = 4 where match_id = tests.slot('QF2') and hole_sequence = 10;
-select public.admin_finalize_match(tests.slot('QF2'));
-select tests.ok((select winner_team_id = tests.team(4) and result_margin = 'Won on hole 10' from public.matches where id = tests.slot('QF2')),
-  '5 seed T4 wins the quarterfinal on the first extra hole');
+select tests.pscore('SF2', 1, 3); select public.admin_finalize_match(tests.slot('SF2'));  -- 3 seed beats 2
+select tests.pscore('SF1', 2, 2);
+select tests.fails($$select public.admin_finalize_match(tests.slot('SF1'))$$, 'sudden-death', 'a semifinal cannot end all square');
+select tests.ok(public.add_playoff_hole(tests.slot('SF1')) = 10, 'sudden death adds a 10th hole');
+select tests.ok((select course_hole_number = 1 from public.scorecards where match_id = tests.slot('SF1') and hole_sequence = 10), 'the playoff hole replays hole 1');
+update public.scorecards set team_a_gross = 5, team_b_gross = 4 where match_id = tests.slot('SF1') and hole_sequence = 10;
+select public.admin_finalize_match(tests.slot('SF1'));
+select tests.ok((select winner_team_id = tests.team(4) and result_margin = 'Won on hole 10' from public.matches where id = tests.slot('SF1')),
+  '4 seed T4 wins the semifinal on the first extra hole');
+select tests.ok(
+  (select array_agg(team_id order by team_id) = array[tests.team(1), tests.team(3)]
+     from public.playoffs where season_id = tests.season() and round = 1 and advancement_status = 'eliminated'),
+  'the two semifinal losers drop to the third-place match');
 
 select tests.ok(
-  (select team_a_id = tests.team(2) and team_b_id = tests.team(4) from public.matches where id = tests.slot('SF1'))
-  and (select team_a_id = tests.team(1) and team_b_id = tests.team(7) from public.matches where id = tests.slot('SF2')),
-  'semifinals: QF1 v QF2 winners (T2-T4) and QF3 v QF4 winners with the higher seed as team A (T1-T7)');
-select tests.ok(
-  (select array_agg(team_id order by team_id) = array[tests.team(3), tests.team(5), tests.team(6), tests.team(8)]
-     from public.playoffs where season_id = tests.season() and advancement_status = 'eliminated'),
-  'the four quarterfinal losers are eliminated');
-
-select tests.pscore('SF1', 1, 2); select public.admin_finalize_match(tests.slot('SF1'));
-select tests.pscore('SF2', 5, 0); select public.admin_finalize_match(tests.slot('SF2'));
-select tests.ok(
-  (select team_a_id = tests.team(1) and team_b_id = tests.team(4) from public.matches where id = tests.slot('F'))
-  and (select team_a_id = tests.team(2) and team_b_id = tests.team(7) from public.matches where id = tests.slot('3P')),
-  'final: T1 (3 seed) v T4 (5 seed); third place: T2 v T7');
+  (select team_a_id = tests.team(2) and team_b_id = tests.team(4) from public.matches where id = tests.slot('F'))
+  and (select team_a_id = tests.team(1) and team_b_id = tests.team(3) from public.matches where id = tests.slot('3P')),
+  'final: T2 (3 seed) v T4 (4 seed); third place: T1 v T3');
 
 select tests.pscore('F', 2, 3); select public.admin_finalize_match(tests.slot('F'));
 select tests.pscore('3P', 4, 2); select public.admin_finalize_match(tests.slot('3P'));
 select tests.ok(
-  (select bool_and(case team_id when tests.team(4) then advancement_status = 'champion' when tests.team(1) then advancement_status = 'runner_up'
-                                when tests.team(2) then advancement_status = 'third_place' when tests.team(7) then advancement_status = 'fourth_place'
-                                else advancement_status = 'eliminated' end)
+  (select bool_and(case team_id when tests.team(4) then advancement_status = 'champion' when tests.team(2) then advancement_status = 'runner_up'
+                                when tests.team(1) then advancement_status = 'third_place' when tests.team(3) then advancement_status = 'fourth_place' end)
      from (select distinct on (team_id) team_id, advancement_status from public.playoffs where season_id = tests.season() order by team_id, round desc) p),
-  'T4 champions, T1 runners-up, T2 third, T7 fourth');
-select tests.ok((select points = 11 from public.standings where team_id = tests.team(2)), 'playoff results do not change regular-season standings');
+  'T4 champions, T2 runners-up, T1 third, T3 fourth');
+select tests.ok((select points = 12 from public.standings where team_id = tests.team(1)), 'playoff results do not change regular-season standings');
 
 -- ===========================================================================
 -- 6. Archive: the season is locked permanently
@@ -354,7 +346,7 @@ select tests.ok((select points = 11 from public.standings where team_id = tests.
 
 select public.archive_season(tests.season(),
   (select jsonb_agg(jsonb_build_object('team_id', tests.team(t), 'rank', r, 'team_name', 'Team ' || t) order by r)
-     from unnest(array[2, 3, 1, 5, 4, 6, 7, 8]) with ordinality as x(t, r)),
+     from unnest(array[1, 3, 2, 4]) with ordinality as x(t, r)),
   '{"note": "test"}'::jsonb);
 select tests.ok((select status = 'completed' from public.seasons where id = tests.season()), 'archiving completes the season');
 select tests.fails(format('update public.scorecards set team_a_gross = 3 where match_id = %L', tests.match_of(1, 3)), 'archived', 'even an admin cannot change an archived score');

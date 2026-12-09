@@ -66,7 +66,7 @@ const getHistoryBase = cache(async () => {
   for (const m of matchRows) if (m.stage === "regular") regularWeeks.set(m.season_id, Math.max(regularWeeks.get(m.season_id) ?? 0, m.week_number));
   const weekLabel = (seasonId: string, week: number) => {
     const last = regularWeeks.get(seasonId) ?? 0;
-    if (last && week > last) return ["Quarterfinals", "Semifinals", "Finals"][week - last - 1] ?? `Week ${week}`;
+    if (last && week > last) return ["Semifinals", "Finals"][week - last - 1] ?? `Week ${week}`;
     return `Week ${week}`;
   };
   const weekly: WeeklyAward[] = potwRows.map((w) => ({
@@ -89,10 +89,7 @@ function toRecMatch(m: MatchRow): RecMatch {
 const placementOf = (rows: PlayoffRow[], teamId: string): string | null => {
   const statuses = rows.filter((r) => r.team_id === teamId).map((r) => r.advancement_status);
   for (const p of PLACES) if (statuses.includes(p)) return PLACE_LABEL[p];
-  if (statuses.includes("eliminated")) {
-    const round = Math.max(...rows.filter((r) => r.team_id === teamId && r.advancement_status === "eliminated").map((r) => r.round));
-    return round === 1 ? "Quarterfinalist" : "Semifinalist";
-  }
+  if (statuses.includes("eliminated")) return "Semifinalist";
   return null;
 };
 

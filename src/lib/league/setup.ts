@@ -3,8 +3,10 @@
 
 import type { SeasonStatus } from "./types";
 
-export const LEAGUE_PLAYERS = 16;
-export const LEAGUE_TEAMS = 8;
+export const LEAGUE_PLAYERS = 8;
+export const LEAGUE_TEAMS = 4;
+/** Every pair of teams, once. A season plays this one to four times. */
+export const LEAGUE_PAIRS = (LEAGUE_TEAMS * (LEAGUE_TEAMS - 1)) / 2;
 
 export type StepState = "done" | "todo" | "optional" | "blocked";
 
@@ -67,7 +69,9 @@ export function setupSteps(input: SetupInput): SetupStep[] {
   const anyFullRating = courses.some((c) => c.tees.some((t) => t.full));
 
   const regularMatches = input.matchDates.length;
-  const expected = (LEAGUE_TEAMS * (LEAGUE_TEAMS - 1)) / 2;
+  const meetings = Math.floor(regularMatches / LEAGUE_PAIRS);
+  const scheduled = regularMatches >= LEAGUE_PAIRS && regularMatches % LEAGUE_PAIRS === 0;
+  const rounds = new Set(input.matchDates).size;
   const frequency = describeFrequency(input.matchDates);
 
   const steps: SetupStep[] = [
@@ -131,13 +135,17 @@ export function setupSteps(input: SetupInput): SetupStep[] {
     },
     {
       key: "schedule", title: "Generate the regular-season schedule",
-      state: !s ? "blocked" : input.teams < LEAGUE_TEAMS ? "blocked" : regularMatches >= expected ? "done" : "todo",
-      detail: !s || input.teams < LEAGUE_TEAMS ? `Needs all ${LEAGUE_TEAMS} teams first.` : `${regularMatches} of ${expected} matches scheduled: 7 rounds, 4 matches a round, every team plays every other team once.`,
+      state: !s ? "blocked" : input.teams < LEAGUE_TEAMS ? "blocked" : scheduled ? "done" : "todo",
+      detail: !s || input.teams < LEAGUE_TEAMS ? `Needs all ${LEAGUE_TEAMS} teams first.` : scheduled
+        ? `${regularMatches} matches over ${plural(rounds, "round")}: each pair of teams meets ${meetings === 1 ? "once" : `${meetings} times`}.`
+        : regularMatches
+          ? `${regularMatches} matches scheduled, which doesn't give every pair the same number of games. Regenerate the schedule.`
+          : `Not generated yet. With ${LEAGUE_TEAMS} teams, each time through is 3 rounds of 2 matches; 3 times through is 9 weeks.`,
       href: `${base}/schedule`, action: regularMatches ? "Review schedule" : "Generate",
     },
     {
       key: "publish", title: "Review and publish the schedule",
-      state: published ? "done" : regularMatches >= expected ? "todo" : "blocked",
+      state: published ? "done" : scheduled ? "todo" : "blocked",
       detail: published ? "Published. Players can see the schedule and partners are locked." : "Check dates, courses and tee times, then publish. This locks partners and rules for the season.",
       href: base, action: "Publish",
     },

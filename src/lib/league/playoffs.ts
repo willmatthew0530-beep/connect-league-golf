@@ -1,42 +1,36 @@
-// The championship: an 8-team single-elimination bracket with a third-place
-// match. Every team qualifies; seeds come from the final regular-season
-// standings. A higher seed gets scheduling priority (first pick of tee times,
-// and the home designation as team A) but never strokes or any scoring edge.
+// The championship: a 4-team bracket. Every team qualifies; seeds come from
+// the final regular-season standings. The semifinals are 1 v 4 and 2 v 3;
+// the winners play the championship and the losers the third-place match.
+// A higher seed gets scheduling priority (first pick of tee times, and the
+// home designation as team A) but never strokes or any scoring edge.
 
-export type Slot = "QF1" | "QF2" | "QF3" | "QF4" | "SF1" | "SF2" | "F" | "3P";
+export type Slot = "SF1" | "SF2" | "F" | "3P";
+export type PlayoffRound = 1 | 2;
 
-export const SLOTS: Slot[] = ["QF1", "QF2", "QF3", "QF4", "SF1", "SF2", "F", "3P"];
+export const SLOTS: Slot[] = ["SF1", "SF2", "F", "3P"];
 
-export const SLOT_INFO: Record<Slot, { round: 1 | 2 | 3; label: string; short: string }> = {
-  QF1: { round: 1, label: "Quarterfinal 1", short: "QF1" },
-  QF2: { round: 1, label: "Quarterfinal 2", short: "QF2" },
-  QF3: { round: 1, label: "Quarterfinal 3", short: "QF3" },
-  QF4: { round: 1, label: "Quarterfinal 4", short: "QF4" },
-  SF1: { round: 2, label: "Semifinal 1", short: "SF1" },
-  SF2: { round: 2, label: "Semifinal 2", short: "SF2" },
-  F: { round: 3, label: "Championship", short: "Final" },
-  "3P": { round: 3, label: "Third-place match", short: "3rd" },
+export const SLOT_INFO: Record<Slot, { round: PlayoffRound; label: string; short: string }> = {
+  SF1: { round: 1, label: "Semifinal 1", short: "SF1" },
+  SF2: { round: 1, label: "Semifinal 2", short: "SF2" },
+  F: { round: 2, label: "Championship", short: "Final" },
+  "3P": { round: 2, label: "Third-place match", short: "3rd" },
 };
 
-export const ROUND_NAMES: Record<1 | 2 | 3, string> = { 1: "Quarterfinals", 2: "Semifinals", 3: "Finals" };
+export const ROUND_NAMES: Record<PlayoffRound, string> = { 1: "Semifinals", 2: "Finals" };
 
-/** Quarterfinal pairings by seed, in bracket order (so QF1 and QF2 meet in SF1). */
-export const QUARTERFINALS: Record<"QF1" | "QF2" | "QF3" | "QF4", [number, number]> = {
-  QF1: [1, 8],
-  QF2: [4, 5],
-  QF3: [2, 7],
-  QF4: [3, 6],
+/** Semifinal pairings by seed. */
+export const SEMIFINALS: Record<"SF1" | "SF2", [number, number]> = {
+  SF1: [1, 4],
+  SF2: [2, 3],
 };
 
 /** Where each later match's teams come from. */
-export const FEEDS: Record<"SF1" | "SF2" | "F" | "3P", { from: [Slot, Slot]; take: "winner" | "loser" }> = {
-  SF1: { from: ["QF1", "QF2"], take: "winner" },
-  SF2: { from: ["QF3", "QF4"], take: "winner" },
+export const FEEDS: Record<"F" | "3P", { from: [Slot, Slot]; take: "winner" | "loser" }> = {
   F: { from: ["SF1", "SF2"], take: "winner" },
   "3P": { from: ["SF1", "SF2"], take: "loser" },
 };
 
-export const TEAMS_IN_BRACKET = 8;
+export const TEAMS_IN_BRACKET = 4;
 
 // ---------------------------------------------------------------------------
 // Seeds
@@ -57,7 +51,7 @@ export interface Seeding {
 
 /**
  * Seeds from standings already in order. Seeds can be confirmed only when
- * there are 8 teams, the regular season is complete, and no tie is left for
+ * there are 4 teams, the regular season is complete, and no tie is left for
  * the commissioner to settle.
  */
 export function seedsFromStandings(
@@ -103,7 +97,7 @@ export interface BracketMatchInput {
 export interface BracketEntrant {
   teamId: string | null;
   seed: number | null;
-  /** Shown when the team isn't known yet, e.g. "Winner of QF1". */
+  /** Shown when the team isn't known yet, e.g. "Winner of SF1". */
   placeholder: string;
   holesWon: number | null;
   won: boolean;
@@ -113,7 +107,7 @@ export interface BracketEntrant {
 export interface BracketSlotView {
   slot: Slot;
   label: string;
-  round: 1 | 2 | 3;
+  round: PlayoffRound;
   matchId: string | null;
   status: string | null;
   date: string | null;
@@ -132,7 +126,7 @@ export interface BracketView {
   third: string | null;
   fourth: string | null;
   /** Each team's finish so far. */
-  finish: Map<string, "champion" | "runner_up" | "third_place" | "fourth_place" | "eliminated_qf" | "alive">;
+  finish: Map<string, "champion" | "runner_up" | "third_place" | "fourth_place" | "alive">;
 }
 
 function feederLabel(slot: Slot, take: "winner" | "loser") {
@@ -141,7 +135,7 @@ function feederLabel(slot: Slot, take: "winner" | "loser") {
 
 /**
  * Builds the bracket from seeds and playoff matches. Teams not yet known
- * appear as "Winner of QF1" and similar. Works for a projected bracket too
+ * appear as "Winner of SF1" and similar. Works for a projected bracket too
  * (seeds and no matches).
  */
 export function buildBracket(seeds: { seed: number; teamId: string }[], matches: BracketMatchInput[]): BracketView {
@@ -173,8 +167,8 @@ export function buildBracket(seeds: { seed: number; teamId: string }[], matches:
     let b: string | null;
     let pa: string;
     let pb: string;
-    if (slot.startsWith("QF")) {
-      const [sa, sb] = QUARTERFINALS[slot as keyof typeof QUARTERFINALS];
+    if (slot === "SF1" || slot === "SF2") {
+      const [sa, sb] = SEMIFINALS[slot];
       a = teamAt.get(sa) ?? null;
       b = teamAt.get(sb) ?? null;
       pa = `Seed ${sa}`;
@@ -216,10 +210,6 @@ export function buildBracket(seeds: { seed: number; teamId: string }[], matches:
   const f = resultOf("F");
   const third = resultOf("3P");
   const finish: BracketView["finish"] = new Map(seeds.map((s) => [s.teamId, "alive" as const]));
-  for (const qf of ["QF1", "QF2", "QF3", "QF4"] as Slot[]) {
-    const r = resultOf(qf);
-    if (r) finish.set(r.loser, "eliminated_qf");
-  }
   if (f) { finish.set(f.winner, "champion"); finish.set(f.loser, "runner_up"); }
   if (third) { finish.set(third.winner, "third_place"); finish.set(third.loser, "fourth_place"); }
   return {
@@ -244,10 +234,10 @@ export interface RoundSchedule {
   teeTimes: string[];
 }
 
-export const MATCHES_IN_ROUND: Record<1 | 2 | 3, number> = { 1: 4, 2: 2, 3: 2 };
+export const MATCHES_IN_ROUND: Record<PlayoffRound, number> = { 1: 2, 2: 2 };
 
 /** Readable problems with a round schedule; empty when it's usable. */
-export function roundScheduleProblems(round: 1 | 2 | 3, s: Partial<RoundSchedule>, after?: string): string[] {
+export function roundScheduleProblems(round: PlayoffRound, s: Partial<RoundSchedule>, after?: string): string[] {
   const name = ROUND_NAMES[round];
   const out: string[] = [];
   if (!s.date || !/^\d{4}-\d{2}-\d{2}$/.test(s.date)) out.push(`${name}: pick a date.`);
@@ -257,6 +247,6 @@ export function roundScheduleProblems(round: 1 | 2 | 3, s: Partial<RoundSchedule
   if (times.length < MATCHES_IN_ROUND[round]) out.push(`${name}: enter ${MATCHES_IN_ROUND[round]} tee times.`);
   if (new Set(times).size !== times.length) out.push(`${name}: each tee time must be different.`);
   if (times.some((t) => !/^\d{2}:\d{2}$/.test(t))) out.push(`${name}: tee times look like 17:30.`);
-  if (after && s.date && s.date <= after) out.push(`${name} must be after the ${round === 1 ? "last regular-season match" : `${ROUND_NAMES[(round - 1) as 1 | 2]}`}.`);
+  if (after && s.date && s.date <= after) out.push(`${name} must be after the ${round === 1 ? "last regular-season match" : ROUND_NAMES[1].toLowerCase()}.`);
   return out;
 }

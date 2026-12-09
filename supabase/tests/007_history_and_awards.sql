@@ -36,7 +36,7 @@ grant usage on schema tests to anon, authenticated;
 grant execute on all functions in schema tests to anon, authenticated;
 
 
--- Fixtures: an admin, 16 players (one with an account), 8 teams, a course.
+-- Fixtures: an admin, 16 players (one with an account), 4 teams, a course.
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'admin@example.com'),
   ('00000000-0000-0000-0000-000000000011', 'p1@example.com');
@@ -58,7 +58,7 @@ select ('00000000-0000-0000-0000-0000000002' || lpad(g::text, 2, '0'))::uuid, '0
        'Team ' || g, 'team-' || g,
        ('00000000-0000-0000-0000-0000000001' || lpad((g * 2 - 1)::text, 2, '0'))::uuid,
        ('00000000-0000-0000-0000-0000000001' || lpad((g * 2)::text, 2, '0'))::uuid
-from generate_series(1, 8) g;
+from generate_series(1, 4) g;
 alter table public.teams enable trigger teams_guard_changes;
 
 -- One regular-season match, final on paper (cancelled keeps the fixture small).
@@ -73,26 +73,21 @@ create function tests.slot(s text) returns uuid language sql as $$
 -- Scores a whole card: a and b are each team's gross on every hole (lower wins).
 create function tests.score(s text, a integer, b integer) returns void language sql as $$
   update public.scorecards set team_a_gross = a, team_b_gross = b where match_id = tests.slot(s) $$;
-create function tests.seeds() returns uuid[] language sql as $$ select array_agg(tests.team(g) order by g) from generate_series(1, 8) g $$;
+create function tests.seeds() returns uuid[] language sql as $$ select array_agg(tests.team(g) order by g) from generate_series(1, 4) g $$;
 create function tests.schedule() returns jsonb language sql as $$
   select jsonb_build_object(
-    '1', jsonb_build_object('date', '2027-09-02', 'course_id', '00000000-0000-0000-0000-0000000000c1', 'start_hole', 1, 'tee_times', jsonb_build_array('17:00', '17:10', '17:20', '17:30')),
-    '2', jsonb_build_object('date', '2027-09-09', 'course_id', '00000000-0000-0000-0000-0000000000c1', 'start_hole', 10, 'tee_times', jsonb_build_array('17:00', '17:10')),
-    '3', jsonb_build_object('date', '2027-09-16', 'course_id', '00000000-0000-0000-0000-0000000000c1', 'start_hole', 1, 'tee_times', jsonb_build_array('16:30', '16:40'))) $$;
+    '1', jsonb_build_object('date', '2027-09-02', 'course_id', '00000000-0000-0000-0000-0000000000c1', 'start_hole', 1, 'tee_times', jsonb_build_array('17:00', '17:10')),
+    '2', jsonb_build_object('date', '2027-09-09', 'course_id', '00000000-0000-0000-0000-0000000000c1', 'start_hole', 10, 'tee_times', jsonb_build_array('16:30', '16:40'))) $$;
 grant execute on all functions in schema tests to anon, authenticated;
 
 
 create function tests.standings() returns jsonb language sql as $$
-  select jsonb_agg(jsonb_build_object('team_id', tests.team(g), 'rank', g, 'team_name', 'Team ' || g) order by g) from generate_series(1, 8) g $$;
+  select jsonb_agg(jsonb_build_object('team_id', tests.team(g), 'rank', g, 'team_name', 'Team ' || g) order by g) from generate_series(1, 4) g $$;
 grant execute on function tests.standings() to authenticated;
 
 -- Play the whole tournament quickly as the admin (seed 1 wins everything).
 select tests.as_user('00000000-0000-0000-0000-000000000001');
 select public.confirm_playoff_bracket('00000000-0000-0000-0000-0000000005d1', tests.seeds(), tests.schedule());
-select tests.score('QF1', 4, 5); select public.admin_finalize_match(tests.slot('QF1'));
-select tests.score('QF2', 4, 5); select public.admin_finalize_match(tests.slot('QF2'));
-select tests.score('QF3', 4, 5); select public.admin_finalize_match(tests.slot('QF3'));
-select tests.score('QF4', 4, 5); select public.admin_finalize_match(tests.slot('QF4'));
 select tests.score('SF1', 4, 5); select public.admin_finalize_match(tests.slot('SF1'));
 select tests.score('SF2', 4, 5); select public.admin_finalize_match(tests.slot('SF2'));
 select tests.score('F', 4, 5); select public.admin_finalize_match(tests.slot('F'));
@@ -114,7 +109,7 @@ select tests.ok(tests.affected($$insert into public.player_of_week (season_id, w
   values ('00000000-0000-0000-0000-0000000005d1', 8, '00000000-0000-0000-0000-000000000101', 'suggested')$$) = 1,
   'an admin approves a Player of the Week from that week''s matches');
 select tests.fails($$insert into public.player_of_week (season_id, week_number, player_id, method)
-  values ('00000000-0000-0000-0000-0000000005d1', 9, '00000000-0000-0000-0000-000000000116', 'manual')$$,
+  values ('00000000-0000-0000-0000-0000000005d1', 9, '00000000-0000-0000-0000-000000000105', 'manual')$$,
   'played a final match', 'Player of the Week must have played that week');
 select tests.fails($$insert into public.player_of_week (season_id, week_number, player_id, method)
   values ('00000000-0000-0000-0000-0000000005d1', 8, '00000000-0000-0000-0000-000000000103', 'manual')$$,
@@ -167,13 +162,13 @@ select tests.ok(tests.affected($$update public.season_awards set citation = 'Upd
 -- The next season.
 select tests.fails($$select public.create_next_season('00000000-0000-0000-0000-0000000005d1', '2028 Season', '2027-09-01', '2027-12-01', true)$$,
   'must start after', 'the next season starts after the last one ends');
-update public.players set is_active = false where id = '00000000-0000-0000-0000-000000000116';
+update public.players set is_active = false where id = '00000000-0000-0000-0000-000000000108';
 select tests.ok(public.create_next_season('00000000-0000-0000-0000-0000000005d1', '2028 Season', '2028-05-01', '2028-09-30', true) is not null, 'an admin creates the next season');
 select tests.ok(
   (select status = 'draft' and config = (select config from public.seasons where id = '00000000-0000-0000-0000-0000000005d1') from public.seasons where name = '2028 Season')
-  and (select count(*) = 7 from public.teams t join public.seasons s on s.id = t.season_id where s.name = '2028 Season'),
+  and (select count(*) = 3 from public.teams t join public.seasons s on s.id = t.season_id where s.name = '2028 Season'),
   'it starts as a draft with the same rules and the teams whose players are still active');
-select tests.ok((select count(*) = 8 from public.teams where season_id = '00000000-0000-0000-0000-0000000005d1')
+select tests.ok((select count(*) = 4 from public.teams where season_id = '00000000-0000-0000-0000-0000000005d1')
   and (select count(*) = 1 from public.season_archives), 'the archived season is untouched');
 reset role;
 

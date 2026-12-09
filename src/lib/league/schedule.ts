@@ -1,7 +1,15 @@
 // Regular-season schedule generation. Pure functions, no I/O, so the rules
 // are unit tested and the server action only has to save the result.
 
-export type ScheduleFormat = "single" | "double";
+/** How many times each pair meets: "single" (1), "double" (2), or a number of times (1-4). */
+export type ScheduleFormat = "single" | "double" | number;
+
+/** Times through the round robin for a format. */
+export function cyclesOf(format: ScheduleFormat): number {
+  const n = format === "single" ? 1 : format === "double" ? 2 : format;
+  if (!Number.isInteger(n) || n < 1 || n > 4) throw new Error("Each pair can meet 1 to 4 times.");
+  return n;
+}
 export type Frequency = "weekly" | "biweekly";
 /** How the two courses are used: whole rounds alternate, or each round is split. */
 export type CourseMode = "alternate" | "split";
@@ -37,15 +45,15 @@ export interface PlannedMatch {
 export function roundsNeeded(teamCount: number, format: ScheduleFormat): number {
   if (teamCount < 2) return 0;
   const perCycle = teamCount % 2 === 0 ? teamCount - 1 : teamCount;
-  return format === "double" ? perCycle * 2 : perCycle;
+  return perCycle * cyclesOf(format);
 }
 
 /**
  * Round-robin pairings by the circle method: the first team stays put and
  * the rest rotate, so every team meets every other exactly once per cycle.
- * Sides (team A/B) alternate so no team is always listed first. A double
- * round robin repeats the cycle with sides swapped, so rematches are as far
- * apart as possible (a full cycle).
+ * Sides (team A/B) alternate so no team is always listed first. Repeating
+ * the round robin (2 to 4 times) plays the cycle again with sides swapped on
+ * every second pass, so rematches are as far apart as possible (a full cycle).
  */
 export function roundRobin(teamIds: string[], format: ScheduleFormat): [string, string][][] {
   if (new Set(teamIds).size !== teamIds.length) throw new Error("Each team can only appear once.");
@@ -70,8 +78,8 @@ export function roundRobin(teamIds: string[], format: ScheduleFormat): [string, 
     ring = [ring[ring.length - 1], ...ring.slice(0, -1)];
   }
 
-  if (format === "single") return cycle;
-  return [...cycle, ...cycle.map((round) => round.map(([a, b]) => [b, a] as [string, string]))];
+  const swapped = cycle.map((round) => round.map(([a, b]) => [b, a] as [string, string]));
+  return Array.from({ length: cyclesOf(format) }, (_, i) => (i % 2 === 0 ? cycle : swapped)).flat();
 }
 
 /** Round dates from the first date, every week or every second week. */
@@ -109,6 +117,67 @@ function combinations(n: number, k: number): number[][] {
   return [...combinations(n - 1, k - 1).map((c) => [...c, n - 1]), ...combinations(n - 1, k)];
 }
 
+
+/**
+ * Which course each match uses, round by round. With two courses split each
+ * round, every team should play each course as evenly as possible over the
+ * season. Small leagues are solved exactly (every assignment is tried);
+ * larger ones choose round by round, which is close enough there.
+ */
+function assignCourses(rounds: [string, string][][], opts: ScheduleOptions): [string, string][][][] {
+  if (opts.courseIds.length === 1) return rounds.map((pairs) => [pairs, []]);
+  if (opts.courseMode === "alternate") return rounds.map((pairs, r) => (r % 2 === 0 ? [pairs, []] : [[], pairs]));
+
+  const choices = rounds.map((pairs) => combinations(pairs.length, Math.ceil(pairs.length / 2)));
+  const split = (pairs: [string, string][], pick: number[]): [string, string][][] =>
+    [pairs.filter((_, i) => pick.includes(i)), pairs.filter((_, i) => !pick.includes(i))];
+  const teams = [...new Set(rounds.flat(2))];
+  const imbalance = (counts: Map<string, number>) => teams.reduce((sum, t) => sum + (counts.get(t) ?? 0) ** 2, 0);
+  const apply = (counts: Map<string, number>, pairs: [string, string][], pick: number[], sign: number) => {
+    pairs.forEach(([a, b], i) => {
+      const d = pick.includes(i) ? 1 : -1; // +1 first course, -1 second
+      for (const t of [a, b]) counts.set(t, (counts.get(t) ?? 0) + d * sign);
+    });
+  };
+
+  const total = choices.reduce((n, c) => n * c.length, 1);
+  const counts = new Map<string, number>();
+  if (total <= 50_000) {
+    let best: number[][] = [];
+    let bestCost = Infinity;
+    const path: number[][] = [];
+    const walk = (r: number) => {
+      if (r === rounds.length) {
+        const cost = imbalance(counts);
+        if (cost < bestCost) { bestCost = cost; best = [...path]; }
+        return;
+      }
+      for (const pick of choices[r]) {
+        apply(counts, rounds[r], pick, 1);
+        path.push(pick);
+        walk(r + 1);
+        path.pop();
+        apply(counts, rounds[r], pick, -1);
+      }
+    };
+    walk(0);
+    return rounds.map((pairs, r) => split(pairs, best[r]));
+  }
+
+  return rounds.map((pairs, r) => {
+    let best = choices[r][0];
+    let bestCost = Infinity;
+    for (const pick of choices[r]) {
+      apply(counts, pairs, pick, 1);
+      const cost = imbalance(counts);
+      apply(counts, pairs, pick, -1);
+      if (cost < bestCost) { bestCost = cost; best = pick; }
+    }
+    apply(counts, pairs, best, 1);
+    return split(pairs, best);
+  });
+}
+
 /**
  * Builds a full schedule: pairings by round robin, each round on its date,
  * courses balanced so every team plays each course as evenly as possible,
@@ -128,38 +197,12 @@ export function buildSchedule(opts: ScheduleOptions): PlannedMatch[] {
     throw new Error("The starting hole must be between 1 and 18.");
   }
 
-  const courseCount = new Map<string, number[]>(opts.teamIds.map((t) => [t, [0, 0]]));
   const slotSum = new Map<string, number>(opts.teamIds.map((t) => [t, 0]));
   const out: PlannedMatch[] = [];
+  const allGroups = assignCourses(rounds, opts);
 
-  rounds.forEach((pairs, r) => {
-    // 1. Which course each match uses.
-    let groups: [string, string][][];
-    if (opts.courseIds.length === 1) {
-      groups = [pairs, []];
-    } else if (opts.courseMode === "alternate") {
-      groups = r % 2 === 0 ? [pairs, []] : [[], pairs];
-    } else {
-      const k = Math.ceil(pairs.length / 2);
-      let best: number[] = [];
-      let bestCost = Infinity;
-      for (const pick of combinations(pairs.length, k)) {
-        let cost = 0;
-        pairs.forEach(([a, b], i) => {
-          const c = pick.includes(i) ? 0 : 1;
-          for (const t of [a, b]) {
-            const counts = [...(courseCount.get(t) as number[])];
-            counts[c]++;
-            cost += (counts[0] - counts[1]) ** 2;
-          }
-        });
-        if (cost < bestCost) {
-          bestCost = cost;
-          best = pick;
-        }
-      }
-      groups = [pairs.filter((_, i) => best.includes(i)), pairs.filter((_, i) => !best.includes(i))];
-    }
+  rounds.forEach((_pairs, r) => {
+    const groups = allGroups[r];
 
     // 2. Tee-time order on each course: earliest slots to teams that have had late ones.
     groups.forEach((group, c) => {
@@ -177,10 +220,7 @@ export function buildSchedule(opts: ScheduleOptions): PlannedMatch[] {
         }
       }
       bestOrder.forEach(([a, b], slot) => {
-        for (const t of [a, b]) {
-          slotSum.set(t, (slotSum.get(t) as number) + slot);
-          (courseCount.get(t) as number[])[c]++;
-        }
+        for (const t of [a, b]) slotSum.set(t, (slotSum.get(t) as number) + slot);
         out.push({
           round: r + 1,
           date: dates[r],

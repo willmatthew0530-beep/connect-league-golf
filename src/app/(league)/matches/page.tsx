@@ -43,7 +43,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
 
   const groups = new Map<string, MatchSummary[]>();
   for (const m of shown) {
-    const key = m.stage === "playoff" ? `Playoffs · ${["Quarterfinals", "Semifinals", "Finals"][(m.playoffRound ?? 1) - 1]}` : `Round ${m.weekNumber}`;
+    const key = m.stage === "playoff" ? `Playoffs · ${["Semifinals", "Finals"][(m.playoffRound ?? 1) - 1]}` : `Round ${m.weekNumber}`;
     groups.set(key, [...(groups.get(key) ?? []), m]);
   }
 

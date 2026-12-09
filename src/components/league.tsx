@@ -5,14 +5,13 @@ import type { MatchSummary, StandingRow } from "@/lib/league/types";
 import { StatusBadge, TeamMark } from "./ui";
 
 const PLAYOFF_LABEL: Record<string, string> = {
-  QF1: "Quarterfinal", QF2: "Quarterfinal", QF3: "Quarterfinal", QF4: "Quarterfinal",
   SF1: "Semifinal", SF2: "Semifinal", F: "Championship", "3P": "Third-place match",
 };
 
 /** "Round 3", or the playoff stage ("Semifinal", "Championship"). */
 export function roundLabel(m: Pick<MatchSummary, "stage" | "weekNumber" | "playoffRound" | "bracketSlot">) {
   if (m.stage !== "playoff") return `Round ${m.weekNumber}`;
-  return (m.bracketSlot && PLAYOFF_LABEL[m.bracketSlot]) ?? ["Quarterfinals", "Semifinals", "Finals"][(m.playoffRound ?? 1) - 1] ?? "Playoffs";
+  return (m.bracketSlot && PLAYOFF_LABEL[m.bracketSlot]) ?? ["Semifinals", "Finals"][(m.playoffRound ?? 1) - 1] ?? "Playoffs";
 }
 
 /** "Front 9", "Back 9", or "Holes 5–13" for any other start. */

@@ -51,7 +51,7 @@ export default async function AdminSchedulePage({ params, searchParams }: PagePr
         <Notice tone="warn">Add the Hidden Lake courses first. <Link href="/admin/courses" className="font-semibold underline">Go to courses</Link></Notice>
       )}
       {teams.length < 8 && (
-        <Notice tone="warn">This season has {teams.length} of 8 teams. <Link href={`/admin/seasons/${season.id}`} className="font-semibold underline">Add teams</Link> before generating the schedule.</Notice>
+        <Notice tone="warn">This season has {teams.length} of 4 teams. <Link href={`/admin/seasons/${season.id}`} className="font-semibold underline">Add teams</Link> before generating the schedule.</Notice>
       )}
 
       <div className="space-y-5">

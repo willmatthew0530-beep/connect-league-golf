@@ -188,13 +188,3 @@ describe("formatting", () => {
   });
 });
 
-import { quarterfinalPairs } from "./dashboard";
-describe("quarterfinalPairs", () => {
-  it("pairs 1v8, 4v5, 2v7, 3v6 in bracket order", () => {
-    const pairs = quarterfinalPairs(["a", "b", "c", "d", "e", "f", "g", "h"]);
-    expect(pairs.map(([x, y]) => `${x.seed}${x.team}-${y.seed}${y.team}`)).toEqual(["1a-8h", "4d-5e", "2b-7g", "3c-6f"]);
-  });
-  it("needs eight teams", () => {
-    expect(quarterfinalPairs(["a", "b"])).toEqual([]);
-  });
-});

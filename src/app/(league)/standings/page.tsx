@@ -2,7 +2,8 @@ import { ListOrdered } from "lucide-react";
 import { MatchCard, StandingsTable } from "@/components/league";
 import { ProgressionCard, TiebreakNotes, TiebreakRules, UnresolvedTies } from "@/components/standings";
 import { Card, CardHeader, EmptyState, PageHeader, TeamMark } from "@/components/ui";
-import { getCurrentSeason, getSeasonData, getViewer } from "@/lib/data/league";
+import { getBracket, getCurrentSeason, getSeasonData, getViewer } from "@/lib/data/league";
+import { PlayoffsCard } from "@/components/playoffs-card";
 import { playerName, recentResults } from "@/lib/league/dashboard";
 import Link from "next/link";
 
@@ -18,7 +19,7 @@ export default async function StandingsPage() {
       </>
     );
   }
-  const { teams, standings, matches, standingsInfo } = await getSeasonData(season.id);
+  const [{ teams, standings, matches, standingsInfo }, bracket] = await Promise.all([getSeasonData(season.id), getBracket(season.id)]);
   const myTeam = viewer?.playerId ? teams.find((t) => t.players.some((p) => p.id === viewer.playerId)) : undefined;
   const played = standings.some((s) => s.matchesPlayed > 0);
 
@@ -27,7 +28,7 @@ export default async function StandingsPage() {
       <PageHeader
         eyebrow={season.name}
         title="Standings"
-        description="Every team makes the championship. Final regular-season position sets the playoff seeds."
+        description="All four teams make the playoffs. Final regular-season position sets the seeds: 1 v 4 and 2 v 3 in the semifinals."
       />
       <UnresolvedTies groups={standingsInfo.unresolved} rows={standings} isAdmin={Boolean(viewer?.isAdmin)} seasonId={season.id} />
       <Card>
@@ -45,6 +46,8 @@ export default async function StandingsPage() {
           <EmptyState icon={<ListOrdered className="size-5" />} title="Teams not set yet">Standings appear once the teams are entered.</EmptyState>
         )}
       </Card>
+
+      {bracket && bracket.seeds.length === 4 && <div className="mt-6"><PlayoffsCard data={bracket} /></div>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[3fr_2fr]">
         {played ? <ProgressionCard progression={standingsInfo.progression} rows={standings} highlightTeamId={myTeam?.id} /> : <div className="hidden lg:block" />}

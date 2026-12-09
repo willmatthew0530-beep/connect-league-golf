@@ -14,7 +14,7 @@ export default async function AdminSeasonsPage() {
   return (
     <>
       <BackLink href="/admin">Admin</BackLink>
-      <PageHeader eyebrow="Commissioner" title="Seasons and teams" description="Each season has its own 8 teams. Partners can be changed while a season is a draft; once it is published they are permanent for that season." />
+      <PageHeader eyebrow="Commissioner" title="Seasons and teams" description="Each season has its own 4 teams. Partners can be changed while a season is a draft; once it is published they are permanent for that season." />
       <div className="grid gap-5 lg:grid-cols-[1fr_22rem] lg:items-start">
         <Card>
           <CardHeader title="Seasons" />

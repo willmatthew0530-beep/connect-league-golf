@@ -2,15 +2,16 @@
 
 import { z } from "zod";
 import { getBracket } from "@/lib/data/league";
-import { roundScheduleProblems } from "@/lib/league/playoffs";
+import { MATCHES_IN_ROUND, roundScheduleProblems } from "@/lib/league/playoffs";
 import { adminDb, check, run, uuid, type ActionState } from "./helpers";
 
-const PATHS = ["/admin", "/playoffs", "/standings", "/matches", "/", "/teams", "/history"];
+const PATHS = ["/admin", "/playoffs", "/standings", "/matches", "/", "/teams"];
 
 /**
  * Confirms the bracket: seeds come from the final standings (worked out on
- * the server, never from the form) and are locked. The quarterfinals are
- * created on the chosen schedule; later rounds are created as teams advance.
+ * the server, never from the form) and are locked. The semifinals are
+ * created on the chosen schedule; the final and third-place match are
+ * created when both semifinals are done.
  */
 export async function confirmBracket(_: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {
@@ -24,8 +25,8 @@ export async function confirmBracket(_: ActionState, formData: FormData): Promis
     const schedule: Record<string, { date: string; course_id: string; start_hole: number; tee_times: string[] }> = {};
     const problems: string[] = [];
     let after = data.regular.lastDate ?? undefined;
-    for (const round of [1, 2, 3] as const) {
-      const count = round === 1 ? 4 : 2;
+    for (const round of [1, 2] as const) {
+      const count = MATCHES_IN_ROUND[round];
       const r = {
         date: String(formData.get(`r${round}_date`) ?? ""),
         courseId: String(formData.get(`r${round}_course`) ?? ""),
@@ -44,7 +45,7 @@ export async function confirmBracket(_: ActionState, formData: FormData): Promis
       p_schedule: schedule,
     });
     if (error) throw new Error(error.message);
-    return "Bracket confirmed. Seeds are locked and the quarterfinals are scheduled.";
+    return "Bracket confirmed. Seeds are locked and the semifinals are scheduled.";
   }, PATHS);
 }
 

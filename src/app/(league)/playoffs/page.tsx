@@ -52,7 +52,7 @@ export default async function PlayoffsPage() {
       <PageHeader
         eyebrow={season.name}
         title="Championship"
-        description="All eight teams qualify. Final regular-season standings set the seeds for a single-elimination bracket with a third-place match."
+        description="All four teams make the playoffs. Final regular-season standings set the seeds: semifinals, then a final and a third-place match."
         action={viewer?.isAdmin ? <Link href={`/admin/seasons/${season.id}/playoffs`} className="inline-flex min-h-11 items-center rounded-lg border border-line bg-white px-4 text-sm font-semibold text-forest-900 hover:bg-forest-50">Manage playoffs</Link> : undefined}
       />
 
@@ -69,8 +69,8 @@ export default async function PlayoffsPage() {
         </Card>
       )}
 
-      {teamCount < 8 ? (
-        <Card><EmptyState icon={<Network className="size-5" />} title="The bracket appears once all eight teams are set">Quarterfinals pair seeds 1 v 8, 4 v 5, 2 v 7 and 3 v 6.</EmptyState></Card>
+      {teamCount < 4 ? (
+        <Card><EmptyState icon={<Network className="size-5" />} title="The bracket appears once all four teams are set">Semifinals pair seeds 1 v 4 and 2 v 3.</EmptyState></Card>
       ) : (
         <>
           <div className="mb-4 flex items-start gap-2 rounded-lg border border-line bg-white px-4 py-3 text-sm">
@@ -118,7 +118,7 @@ export default async function PlayoffsPage() {
         <Card>
           <CardHeader title="Format" />
           <ul className="space-y-1.5 px-4 py-4 text-sm text-muted sm:px-5">
-            <li>Quarterfinals 1 v 8, 4 v 5, 2 v 7 and 3 v 6. Winners meet in the semifinals by bracket position.</li>
+            <li>Semifinals: seed 1 v seed 4 and seed 2 v seed 3.</li>
             <li>Semifinal winners play for the championship; semifinal losers play for third place.</li>
             <li>9-hole 2v2 scramble match play with the league&apos;s normal handicap rules. A higher seed gets no strokes or scoring advantage.</li>
             <li>Higher seeds get first choice of tee times and are the home team.</li>

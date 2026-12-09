@@ -23,7 +23,7 @@ function shuffle<T>(items: T[]): T[] {
 
 const generateSchema = z.object({
   season_id: uuid,
-  format: z.enum(["single", "double"]),
+  format: z.coerce.number().int().min(1, "Pick how many times each pair meets (1 to 4).").max(4, "Pick how many times each pair meets (1 to 4)."),
   course_1: z.uuid("Choose a course."),
   course_2: z.string().optional().transform((v) => (v ? v : null)),
   course_mode: z.enum(["alternate", "split"]),

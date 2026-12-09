@@ -1,14 +1,13 @@
 import Link from "next/link";
-import { CalendarDays, ChevronRight, Clock, Megaphone, Flag, ListOrdered, MapPin, Medal, PenLine, Star, TrendingUp, Trophy } from "lucide-react";
-import { MatchCard, nineLabel, StandingsTable } from "@/components/league";
+import { CalendarDays, Clock, Flag, ListOrdered, MapPin, PenLine, Trophy } from "lucide-react";
+import { PlayoffsCard } from "@/components/playoffs-card";
+import { MatchCard, nineLabel, roundLabel, StandingsTable } from "@/components/league";
 import { ButtonLink, Card, CardHeader, EmptyState, TeamMark } from "@/components/ui";
-import { getCurrentSeason, getSeasonData, getStatistics, getViewer } from "@/lib/data/league";
+import { getBracket, getCurrentSeason, getSeasonData, getViewer } from "@/lib/data/league";
 import {
-  formatMatchDate, formatTeeTime, leagueLeaders, leagueToday, nextMatch, playerName, playersOfTheWeek,
-  recentResults, seasonProgress, upcomingMatches,
+  formatMatchDate, formatTeeTime, leagueToday, nextMatch, recentResults, seasonProgress, upcomingMatches,
 } from "@/lib/league/dashboard";
 import type { Season } from "@/lib/league/types";
-import { getAnnouncements } from "@/lib/data/social";
 
 export const metadata = { title: "Home" };
 
@@ -38,8 +37,7 @@ export default async function HomePage() {
     );
   }
 
-  const [{ teams, matches, standings }, stats, news] = await Promise.all([getSeasonData(season.id), getStatistics({ season: season.id }), getAnnouncements(1)]);
-  const latest = news[0] ?? null;
+  const [{ teams, matches, standings }, bracket] = await Promise.all([getSeasonData(season.id), getBracket(season.id)]);
   const today = leagueToday();
   const myTeam = viewer?.playerId ? teams.find((t) => t.players.some((p) => p.id === viewer.playerId)) ?? null : null;
   const progress = seasonProgress(matches);
@@ -48,10 +46,10 @@ export default async function HomePage() {
   const featured = myNext ?? leagueNext;
   const upcoming = upcomingMatches(matches, today, 6).filter((m) => m.id !== featured?.id).slice(0, 4);
   const results = recentResults(matches, 4);
-  const names = new Map(teams.flatMap((t) => t.players.map((p) => [p.id, playerName(p)] as const)));
-  const leaders = leagueLeaders(standings, stats.individualBoards, names);
-  const pow = playersOfTheWeek(matches, teams);
   const started = progress.finalMatches > 0;
+  // The playoffs card shows once the regular season is over or the bracket is set.
+  const regularDone = progress.totalMatches > 0 && bracket !== null && bracket.regular.unfinished === 0;
+  const playoffs = bracket && (season.status === "playoffs" || season.status === "completed" || bracket.state === "confirmed" || regularDone) ? bracket : null;
   const enterScoresHref = myNext ? `/matches/${myNext.id}` : "/matches?team=mine";
 
   return (
@@ -91,16 +89,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {latest && (
-        <Link href={`/clubhouse#a-${latest.id}`} className="flex min-h-14 items-center gap-3 rounded-xl border border-gold-500/50 bg-gold-100/60 px-4 py-3 hover:border-gold-500">
-          <Megaphone className="size-5 shrink-0 text-gold-600" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-gold-600">Clubhouse</span>
-            <span className="block truncate text-sm font-medium text-forest-900">{latest.title}</span>
-          </span>
-          <ChevronRight className="size-4 shrink-0 text-forest-700" aria-hidden />
-        </Link>
-      )}
+      {playoffs && <PlayoffsCard data={playoffs} />}
 
       <div className="grid gap-6 lg:grid-cols-3 [&>*]:min-w-0">
         {/* Next match */}
@@ -109,7 +98,7 @@ export default async function HomePage() {
           {featured ? (
             <Link href={`/matches/${featured.id}`} className="block px-4 py-5 sm:px-5">
               <p className="text-xs font-medium uppercase tracking-wider text-muted">
-                Round {featured.weekNumber} · {formatMatchDate(featured.date)}
+                {roundLabel(featured)} · {formatMatchDate(featured.date)}
               </p>
               <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
                 <div className="flex flex-col items-center gap-2">
@@ -143,7 +132,7 @@ export default async function HomePage() {
               {!started && <p className="border-t border-line px-5 py-2 text-xs text-muted">No matches played yet. Teams are listed alphabetically.</p>}
             </>
           ) : (
-            <EmptyState icon={<ListOrdered className="size-5" />} title="Teams not set yet">Standings appear once the eight teams are entered.</EmptyState>
+            <EmptyState icon={<ListOrdered className="size-5" />} title="Teams not set yet">Standings appear once the four teams are entered.</EmptyState>
           )}
         </Card>
 
@@ -159,26 +148,8 @@ export default async function HomePage() {
           )}
         </Card>
 
-        {/* Players of the week */}
-        <Card>
-          <CardHeader title="Players of the week" icon={<Star className="size-4" />} />
-          {pow ? (
-            <div className="px-4 py-5 text-center sm:px-5">
-              <TeamMark name={pow.team.name} size="lg" />
-              <p className="mt-3 font-display text-xl text-forest-900">{pow.team.name}</p>
-              <p className="text-sm text-muted">{playerName(pow.team.players[0])} & {playerName(pow.team.players[1])}</p>
-              <p className="mt-3 inline-flex rounded-full bg-gold-100 px-3 py-1 text-xs font-semibold text-gold-600">
-                Round {pow.weekNumber} · won by {pow.holesUp} {pow.holesUp === 1 ? "hole" : "holes"}
-              </p>
-              <p className="mt-3 text-xs text-muted">Biggest winning margin of the latest completed week.</p>
-            </div>
-          ) : (
-            <EmptyState icon={<Star className="size-5" />} title="Awarded after week 1">The team with the biggest winning margin each week takes the honour.</EmptyState>
-          )}
-        </Card>
-
         {/* Upcoming schedule */}
-        <Card className="lg:col-span-2">
+        <Card>
           <CardHeader title="Upcoming" icon={<CalendarDays className="size-4" />} href="/matches" linkLabel="All matches" />
           {upcoming.length > 0 ? (
             <ul className="divide-y divide-line">
@@ -192,7 +163,7 @@ export default async function HomePage() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-ink">{m.teamA.name} vs {m.teamB.name}</span>
                       <span className="block truncate text-xs text-muted">
-                        Round {m.weekNumber} · {m.courseName} · {nineLabel(m)}{m.teeTime ? ` · ${formatTeeTime(m.teeTime)}` : ""}
+                        {roundLabel(m)} · {m.courseName} · {nineLabel(m)}{m.teeTime ? ` · ${formatTeeTime(m.teeTime)}` : ""}
                       </span>
                     </span>
                   </Link>
@@ -201,32 +172,6 @@ export default async function HomePage() {
             </ul>
           ) : (
             <EmptyState icon={<CalendarDays className="size-5" />} title="Nothing else scheduled">Upcoming matchups appear here.</EmptyState>
-          )}
-        </Card>
-
-        {/* League leaders */}
-        <Card>
-          <CardHeader title="League leaders" icon={<TrendingUp className="size-4" />} href="/stats" linkLabel="All stats" />
-          {leaders.length > 0 ? (
-            <ul className="divide-y divide-line">
-              {leaders.map((l) => (
-                <li key={l.label} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
-                  <span className="min-w-0">
-                    <span className="block text-xs uppercase tracking-wider text-muted">{l.label}<span className="ml-1.5 normal-case tracking-normal text-muted/80">{l.basis === "team" ? "· team" : "· individual scores"}</span></span>
-                    {l.playerId ? (
-                      <Link href={`/players/${l.playerId}`} className="block truncate font-medium text-ink hover:text-forest-700">{l.name}</Link>
-                    ) : (
-                      <span className="block truncate font-medium text-ink">{l.name}</span>
-                    )}
-                  </span>
-                  <span className="tabular flex items-center gap-1.5 font-display text-xl text-forest-900">
-                    <Medal className="size-4 text-gold-500" aria-hidden />{l.value}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState icon={<TrendingUp className="size-5" />} title="Leaders appear after round 1">Team points and hole differential, plus individual scoring once individual scores are entered.</EmptyState>
           )}
         </Card>
       </div>

@@ -59,6 +59,38 @@ describe("roundRobin", () => {
   });
 });
 
+describe("four teams, each pair meeting several times", () => {
+  const FOUR = ["A", "B", "C", "D"];
+  it("repeats the cycle with sides swapped every other pass", () => {
+    const rounds = roundRobin(FOUR, 3);
+    expect(rounds).toHaveLength(9);
+    expect(rounds.every((r) => r.length === 2)).toBe(true);
+    for (let r = 0; r < 3; r++) {
+      expect(rounds[r + 3]).toEqual(rounds[r].map(([a, b]) => [b, a]));
+      expect(rounds[r + 6]).toEqual(rounds[r]);
+    }
+  });
+  it("needs 3 rounds per meeting and accepts 1 to 4 meetings", () => {
+    expect([1, 2, 3, 4].map((n) => roundsNeeded(4, n))).toEqual([3, 6, 9, 12]);
+    expect(() => roundsNeeded(4, 5)).toThrow();
+    expect(() => roundsNeeded(4, 0)).toThrow();
+  });
+  it("splits every round over both courses and keeps each team as even as nine rounds allow", () => {
+    const s = buildSchedule(base({ teamIds: FOUR, format: 3, roundDates: roundDates("2027-05-06", "weekly", 9) }));
+    expect(s).toHaveLength(18);
+    expect(scheduleProblems(FOUR, s)).toEqual([]);
+    for (let r = 1; r <= 9; r++) expect(new Set(s.filter((m) => m.round === r).map((m) => m.courseId)).size).toBe(2);
+    const spreads = scheduleBalance(FOUR, s).map((l) => Math.abs((l.courses.get("north") ?? 0) - (l.courses.get("south") ?? 0))).sort();
+    expect(spreads).toEqual([1, 1, 1, 3]);
+    // One match per course, so everyone tees off at the first time.
+    expect(new Set(s.map((m) => m.teeTime))).toEqual(new Set(["17:00"]));
+  });
+  it("balances twelve rounds exactly", () => {
+    const s = buildSchedule(base({ teamIds: FOUR, format: 4, roundDates: roundDates("2027-05-06", "weekly", 12) }));
+    for (const line of scheduleBalance(FOUR, s)) expect([line.courses.get("north"), line.courses.get("south")]).toEqual([6, 6]);
+  });
+});
+
 describe("roundsNeeded", () => {
   it("matches the league's reference numbers", () => {
     expect(roundsNeeded(8, "single")).toBe(7);

@@ -3,13 +3,13 @@ import { describeFrequency, nextStep, setupSteps, type SetupInput } from "./setu
 
 const empty: SetupInput = { season: null, handicapSaved: false, players: [], teams: 0, courses: [], matchDates: [], nines: [] };
 
-const weekly = Array.from({ length: 7 }, (_, r) => new Date(Date.UTC(2027, 4, 4 + r * 7)).toISOString().slice(0, 10)).flatMap((d) => [d, d, d, d]);
+const weekly = Array.from({ length: 9 }, (_, r) => new Date(Date.UTC(2027, 4, 4 + r * 7)).toISOString().slice(0, 10)).flatMap((d) => [d, d]);
 
 const ready: SetupInput = {
   season: { id: "s1", name: "2027 Summer", startDate: "2027-05-01", endDate: "2027-09-30", status: "active" },
   handicapSaved: true,
-  players: Array.from({ length: 16 }, () => ({ active: true, hasIndex: true, account: "linked" as const })),
-  teams: 8,
+  players: Array.from({ length: 8 }, () => ({ active: true, hasIndex: true, account: "linked" as const })),
+  teams: 4,
   courses: ["Old Course", "New Course"].map((name) => ({ name, active: true, frontHoles: 9, backHoles: 9, tees: [{ front: true, back: false, full: true }] })),
   matchDates: weekly,
   nines: ["front"],
@@ -44,12 +44,19 @@ describe("setup checklist", () => {
   });
 
   it("counts invitations and players without an index", () => {
-    const players = ready.players.map((p, i) => ({ ...p, hasIndex: i > 1, account: i < 10 ? ("linked" as const) : i < 14 ? ("invited" as const) : ("none" as const) }));
+    const players = ready.players.map((p, i) => ({ ...p, hasIndex: i > 1, account: i < 4 ? ("linked" as const) : i < 6 ? ("invited" as const) : ("none" as const) }));
     const steps = setupSteps({ ...ready, players });
-    expect(steps.find((s) => s.key === "handicaps")?.detail).toMatch(/^14 of 16/);
+    expect(steps.find((s) => s.key === "handicaps")?.detail).toMatch(/^6 of 8/);
     const invite = steps.find((s) => s.key === "invite")!;
     expect(invite.state).toBe("todo");
-    expect(invite.detail).toBe("10 signed up, 4 invited and waiting, 2 not invited yet.");
+    expect(invite.detail).toBe("4 signed up, 2 invited and waiting, 2 not invited yet.");
+  });
+
+  it("describes the schedule and flags an uneven one", () => {
+    expect(setupSteps(ready).find((s) => s.key === "schedule")?.detail).toBe("18 matches over 9 rounds: each pair of teams meets 3 times.");
+    const uneven = setupSteps({ ...ready, matchDates: weekly.slice(0, 15) }).find((s) => s.key === "schedule")!;
+    expect(uneven.state).toBe("todo");
+    expect(uneven.detail).toMatch(/Regenerate/);
   });
 
   it("asks to publish once the schedule is generated in a draft season", () => {

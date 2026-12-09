@@ -12,7 +12,7 @@ const GUIDE = [
   },
   {
     icon: ListOrdered, title: "Check the standings", href: "/standings", link: "Open standings",
-    steps: ["Standings shows every team's wins, losses, ties and points.", "Teams level on points are separated by the league's tiebreakers, starting with head-to-head. Every team makes the playoffs, seeded 1 to 8 from the final standings."],
+    steps: ["Standings shows every team's wins, losses, ties and points.", "Teams level on points are separated by the league's tiebreakers, starting with head-to-head. Every team makes the playoffs, seeded 1 to 4 from the final standings."],
   },
   {
     icon: PencilLine, title: "Enter scores", href: "/matches", link: "Find your match",
@@ -28,7 +28,7 @@ const GUIDE = [
   },
   {
     icon: Network, title: "Follow the playoff bracket", href: "/playoffs", link: "Open playoffs",
-    steps: ["After the regular season, all 8 teams are seeded into a bracket: quarterfinals, semifinals, the final and a third-place match.", "A playoff match tied after nine goes to sudden-death holes. Winners move on automatically."],
+    steps: ["After the regular season, all 4 teams make the playoffs. Semifinals are seed 1 v 4 and 2 v 3; the winners play for the championship and the losers play for third.", "A playoff match tied after nine goes to sudden-death holes. Winners move on automatically."],
   },
 ] as const;
 

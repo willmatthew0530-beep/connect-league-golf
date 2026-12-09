@@ -36,7 +36,7 @@ grant usage on schema tests to anon, authenticated;
 grant execute on all functions in schema tests to anon, authenticated;
 
 
--- Fixtures: an admin, a player, 16 players in 8 teams, a draft season, two courses.
+-- Fixtures: an admin, a player, 16 players (8 on 4 teams), a draft season, two courses.
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'admin@example.com'),
   ('00000000-0000-0000-0000-000000000021', 'player1@example.com');
@@ -59,7 +59,7 @@ select ('00000000-0000-0000-0000-0000000002' || lpad(g::text, 2, '0'))::uuid,
        '00000000-0000-0000-0000-0000000005c1', 'Team ' || g, 'team-' || g,
        ('00000000-0000-0000-0000-0000000001' || lpad((g * 2 - 1)::text, 2, '0'))::uuid,
        ('00000000-0000-0000-0000-0000000001' || lpad((g * 2)::text, 2, '0'))::uuid
-from generate_series(1, 8) g;
+from generate_series(1, 4) g;
 
 -- Course data can be saved in one statement even when stroke indexes swap.
 insert into public.holes (course_id, hole_number, par, stroke_index)
@@ -113,29 +113,34 @@ select tests.ok(
 select tests.fails(
   $$insert into public.matches (season_id, week_number, team_a_id, team_b_id, course_id, start_hole, match_date) values
     ('00000000-0000-0000-0000-0000000005c1', 2,
-     '00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-000000000205',
+     '00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-000000000203',
      '00000000-0000-0000-0000-0000000000c2', 1, '2027-05-06')$$,
   'already has a match on', 'a team cannot play two matches on the same date');
 
+insert into public.matches (id, season_id, week_number, team_a_id, team_b_id, course_id, start_hole, match_date, tee_time) values
+  ('00000000-0000-0000-0000-0000000003a9', '00000000-0000-0000-0000-0000000005c1', 2,
+   '00000000-0000-0000-0000-000000000201', '00000000-0000-0000-0000-000000000203',
+   '00000000-0000-0000-0000-0000000000c1', 1, '2027-05-13', '17:00');
 select tests.fails(
   $$insert into public.matches (season_id, week_number, team_a_id, team_b_id, course_id, start_hole, match_date, tee_time) values
-    ('00000000-0000-0000-0000-0000000005c1', 1,
-     '00000000-0000-0000-0000-000000000205', '00000000-0000-0000-0000-000000000206',
-     '00000000-0000-0000-0000-0000000000c1', 1, '2027-05-06', '17:00')$$,
+    ('00000000-0000-0000-0000-0000000005c1', 2,
+     '00000000-0000-0000-0000-000000000202', '00000000-0000-0000-0000-000000000204',
+     '00000000-0000-0000-0000-0000000000c1', 1, '2027-05-13', '17:00')$$,
   'tee time', 'two matches cannot share a tee time on the same course');
+delete from public.matches where id = '00000000-0000-0000-0000-0000000003a9';
 
 -- Matchups and holes lock once scores exist.
 select tests.fails(
-  $$update public.matches set team_b_id = '00000000-0000-0000-0000-000000000205' where id = '00000000-0000-0000-0000-0000000003a1'$$,
+  $$update public.matches set team_a_id = '00000000-0000-0000-0000-000000000202', team_b_id = '00000000-0000-0000-0000-000000000201' where id = '00000000-0000-0000-0000-0000000003a1'$$,
   'teams in this match can no longer change', 'the matchup locks once scores are entered');
 select tests.fails(
   $$update public.matches set start_hole = 1 where id = '00000000-0000-0000-0000-0000000003a1'$$,
   'course and holes can no longer change', 'the holes lock once scores are entered');
 
 -- Unscored matches can be edited, postponed and rescheduled.
-update public.matches set team_b_id = '00000000-0000-0000-0000-000000000205' where id = '00000000-0000-0000-0000-0000000003a2';
+update public.matches set team_a_id = '00000000-0000-0000-0000-000000000204', team_b_id = '00000000-0000-0000-0000-000000000203' where id = '00000000-0000-0000-0000-0000000003a2';
 select tests.ok(
-  (select team_b_id = '00000000-0000-0000-0000-000000000205' from public.matches where id = '00000000-0000-0000-0000-0000000003a2'),
+  (select team_a_id = '00000000-0000-0000-0000-000000000204' from public.matches where id = '00000000-0000-0000-0000-0000000003a2'),
   'an unplayed matchup can be changed');
 update public.matches set status = 'postponed' where id = '00000000-0000-0000-0000-0000000003a2';
 update public.matches set status = 'scheduled', match_date = '2027-05-20', tee_time = '17:10' where id = '00000000-0000-0000-0000-0000000003a2';
@@ -166,18 +171,15 @@ select tests.fails(
   $$update public.seasons set status = 'active' where id = '00000000-0000-0000-0000-0000000005c1'$$,
   'unbalanced', 'a season cannot start with an unbalanced schedule');
 
--- Round robin (circle method) for the remaining 6 teams' first round, plus team 1 v 2 already final:
--- give every team exactly one match.
+-- Teams 3 and 4 play too, so with team 1 v 2 already final every team has one match.
 insert into public.matches (season_id, week_number, team_a_id, team_b_id, course_id, start_hole, match_date) values
-  ('00000000-0000-0000-0000-0000000005c1', 1, '00000000-0000-0000-0000-000000000203', '00000000-0000-0000-0000-000000000204', '00000000-0000-0000-0000-0000000000c2', 1, '2027-05-06'),
-  ('00000000-0000-0000-0000-0000000005c1', 1, '00000000-0000-0000-0000-000000000205', '00000000-0000-0000-0000-000000000206', '00000000-0000-0000-0000-0000000000c2', 1, '2027-05-06'),
-  ('00000000-0000-0000-0000-0000000005c1', 1, '00000000-0000-0000-0000-000000000207', '00000000-0000-0000-0000-000000000208', '00000000-0000-0000-0000-0000000000c2', 10, '2027-05-06');
+  ('00000000-0000-0000-0000-0000000005c1', 1, '00000000-0000-0000-0000-000000000203', '00000000-0000-0000-0000-000000000204', '00000000-0000-0000-0000-0000000000c2', 1, '2027-05-06');
 update public.seasons set status = 'active' where id = '00000000-0000-0000-0000-0000000005c1';
 select tests.ok(
   (select status = 'active' from public.seasons where id = '00000000-0000-0000-0000-0000000005c1'),
   'a season with a balanced schedule can start');
 select tests.ok(
-  tests.affected($$delete from public.matches where team_a_id = '00000000-0000-0000-0000-000000000207'$$) = 0,
+  tests.affected($$delete from public.matches where team_a_id = '00000000-0000-0000-0000-000000000203'$$) = 0,
   'matches cannot be removed once the season has started');
 reset role;
 

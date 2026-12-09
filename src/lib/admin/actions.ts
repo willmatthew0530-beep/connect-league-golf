@@ -221,7 +221,7 @@ export async function createSeason(_: ActionState, formData: FormData): Promise<
     const values = check(seasonSchema, formData);
     const { error } = await db.from("seasons").insert(values);
     if (error) throw new Error(error.message);
-    return `${values.name} created as a draft. Add its 8 teams next.`;
+    return `${values.name} created as a draft. Add its 4 teams next.`;
   }, ["/admin", "/"]);
 }
 

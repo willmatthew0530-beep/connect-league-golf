@@ -9,7 +9,7 @@ import { getAdminPlayers } from "@/lib/data/league";
 
 export const metadata = { title: "Manage players" };
 
-const MAX_PLAYERS = 16;
+const MAX_PLAYERS = 8;
 
 export default async function AdminPlayersPage({ searchParams }: PageProps<"/admin/players">) {
   const { removed } = await searchParams;
@@ -26,7 +26,7 @@ export default async function AdminPlayersPage({ searchParams }: PageProps<"/adm
         <Card>
           <CardHeader title={`All players · ${players.length}`} />
           {players.length === 0 ? (
-            <EmptyState title="No players yet">Add the league&apos;s 16 players using the form.</EmptyState>
+            <EmptyState title="No players yet">Add the league&apos;s 8 players using the form.</EmptyState>
           ) : (
             <ul className="divide-y divide-line">
               {players.map((p) => (

@@ -23,7 +23,12 @@ for f in "$ROOT"/supabase/migrations/*.sql; do
   echo "migrate  $(basename "$f")"
   "${PSQL[@]}" -f "$f"
 done
+# Optional arguments pick test files by name prefix, e.g. 006 009.
 for f in "$ROOT"/supabase/tests/*.sql; do
+  if [ $# -gt 0 ]; then
+    keep=0; for want in "$@"; do case "$(basename "$f")" in "$want"*) keep=1;; esac; done
+    [ $keep = 1 ] || continue
+  fi
   echo "test     $(basename "$f")"
   "${PSQL[@]}" -f "$f"
 done

@@ -55,27 +55,27 @@ select tests.ok(
 
 select tests.as_user('00000000-0000-0000-0000-000000000001');
 
--- Eight teams from players 1-16.
+-- Four teams from players 1-8.
 insert into public.teams (id, season_id, name, slug, player_1_id, player_2_id)
 select ('00000000-0000-0000-0000-0000000002' || lpad(g::text, 2, '0'))::uuid,
        '00000000-0000-0000-0000-0000000005b1', 'Team ' || g, 'team-' || g,
        ('00000000-0000-0000-0000-0000000001' || lpad((g * 2 - 1)::text, 2, '0'))::uuid,
        ('00000000-0000-0000-0000-0000000001' || lpad((g * 2)::text, 2, '0'))::uuid
-from generate_series(1, 7) g;
+from generate_series(1, 3) g;
 
 select tests.fails(
   $$update public.seasons set status = 'scheduled' where id = '00000000-0000-0000-0000-0000000005b1'$$,
-  'exactly 8 teams', 'a season cannot be published with fewer than 8 teams');
+  'exactly 4 teams', 'a season cannot be published with fewer than 4 teams');
 
 insert into public.teams (id, season_id, name, slug, player_1_id, player_2_id) values
-  ('00000000-0000-0000-0000-000000000208', '00000000-0000-0000-0000-0000000005b1', 'Team 8', 'team-8',
-   '00000000-0000-0000-0000-000000000115', '00000000-0000-0000-0000-000000000116');
+  ('00000000-0000-0000-0000-000000000204', '00000000-0000-0000-0000-0000000005b1', 'Team 4', 'team-4',
+   '00000000-0000-0000-0000-000000000107', '00000000-0000-0000-0000-000000000108');
 
 select tests.fails(
   $$insert into public.teams (season_id, name, slug, player_1_id, player_2_id) values
-    ('00000000-0000-0000-0000-0000000005b1', 'Team 9', 'team-9',
+    ('00000000-0000-0000-0000-0000000005b1', 'Team 5', 'team-5',
      '00000000-0000-0000-0000-000000000117', '00000000-0000-0000-0000-000000000118')$$,
-  'already has 8', 'a season cannot have a ninth team');
+  'already has 4', 'a season cannot have a fifth team');
 
 -- While the season is a draft, partners can still be changed.
 select tests.ok(
@@ -88,7 +88,7 @@ update public.teams set player_2_id = '00000000-0000-0000-0000-000000000102'
 update public.seasons set status = 'scheduled' where id = '00000000-0000-0000-0000-0000000005b1';
 select tests.ok(
   (select config_locked_at is not null from public.seasons where id = '00000000-0000-0000-0000-0000000005b1'),
-  'publishing a season with 8 teams works and locks its configuration');
+  'publishing a season with 4 teams works and locks its configuration');
 
 select tests.fails(
   $$update public.teams set player_2_id = '00000000-0000-0000-0000-000000000117'

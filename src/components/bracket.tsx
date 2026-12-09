@@ -12,10 +12,9 @@ import type { BracketData } from "@/lib/league/types";
 type SlotView = BracketData["slots"][string];
 type Entrant = SlotView["top"];
 
-const ROUNDS: { round: 1 | 2 | 3; name: string; slots: string[] }[] = [
-  { round: 1, name: "Quarterfinals", slots: ["QF1", "QF2", "QF3", "QF4"] },
-  { round: 2, name: "Semifinals", slots: ["SF1", "SF2"] },
-  { round: 3, name: "Finals", slots: ["F", "3P"] },
+const ROUNDS: { round: 1 | 2; name: string; slots: string[] }[] = [
+  { round: 1, name: "Semifinals", slots: ["SF1", "SF2"] },
+  { round: 2, name: "Finals", slots: ["F", "3P"] },
 ];
 
 function when(s: SlotView) {
@@ -125,9 +124,9 @@ function ChampionCard({ data }: { data: BracketData }) {
 
 export function Bracket({ data }: { data: BracketData }) {
   const [highlight, setHighlight] = useState<string | null>(null);
-  const [round, setRound] = useState<1 | 2 | 3>(() => {
+  const [round, setRound] = useState<1 | 2>(() => {
     const open = ROUNDS.find((r) => r.slots.some((s) => !data.slots[s].final));
-    return open?.round ?? 3;
+    return open?.round ?? 2;
   });
   const card = (slot: string, emphasis?: "final" | "third") => (
     <MatchCard s={data.slots[slot]} data={data} highlight={highlight} onFocus={setHighlight} emphasis={emphasis} />
@@ -137,7 +136,7 @@ export function Bracket({ data }: { data: BracketData }) {
     <div>
       {/* Phones: one round at a time */}
       <div className="md:hidden">
-        <div role="tablist" aria-label="Playoff round" className="mb-4 grid grid-cols-3 rounded-lg border border-line bg-white p-1">
+        <div role="tablist" aria-label="Playoff round" className="mb-4 grid grid-cols-2 rounded-lg border border-line bg-white p-1">
           {ROUNDS.map((r) => (
             <button
               key={r.round}
@@ -152,7 +151,7 @@ export function Bracket({ data }: { data: BracketData }) {
           ))}
         </div>
         <div className="space-y-3">
-          {round === 3 && <ChampionCard data={data} />}
+          {round === 2 && <ChampionCard data={data} />}
           {ROUNDS.find((r) => r.round === round)!.slots.map((s) => (
             <div key={s}>{card(s, s === "F" ? "final" : s === "3P" ? "third" : undefined)}</div>
           ))}
@@ -161,31 +160,21 @@ export function Bracket({ data }: { data: BracketData }) {
 
       {/* Desktop: the full bracket */}
       <div className="hidden md:block">
-        <div className="mb-2 grid grid-cols-[1fr_28px_1fr_28px_1fr] text-xs font-semibold uppercase tracking-wider text-forest-900">
-          <span>Quarterfinals</span><span /><span>Semifinals</span><span /><span>Championship</span>
+        <div className="mb-2 grid grid-cols-[1fr_36px_1fr] text-xs font-semibold uppercase tracking-wider text-forest-900">
+          <span>Semifinals</span><span /><span>Championship</span>
         </div>
-        <div className="grid min-h-[600px] grid-cols-[1fr_28px_1fr_28px_1fr] grid-rows-4">
-          {(["QF1", "QF2", "QF3", "QF4"] as const).map((s, i) => (
-            <div key={s} className="col-start-1 flex items-center py-2" style={{ gridRow: i + 1 }}>{card(s)}</div>
-          ))}
-          {/* QF -> SF connectors */}
-          {[0, 1].map((g) => (
-            <div key={g} className="relative col-start-2" style={{ gridRow: `${g * 2 + 1} / span 2` }} aria-hidden>
-              <div className="absolute left-0 right-1/2 top-1/4 bottom-1/4 rounded-r-md border-y-2 border-r-2 border-line" />
-              <div className="absolute left-1/2 right-0 top-1/2 border-t-2 border-line" />
-            </div>
-          ))}
+        <div className="grid min-h-[420px] grid-cols-[1fr_36px_1fr] grid-rows-4">
           {(["SF1", "SF2"] as const).map((s, i) => (
-            <div key={s} className="col-start-3 flex items-center py-2" style={{ gridRow: `${i * 2 + 1} / span 2` }}>{card(s)}</div>
+            <div key={s} className="col-start-1 flex items-center py-2" style={{ gridRow: `${i * 2 + 1} / span 2` }}>{card(s)}</div>
           ))}
           {/* SF -> F connector */}
-          <div className="relative col-start-4" style={{ gridRow: "1 / span 4" }} aria-hidden>
+          <div className="relative col-start-2" style={{ gridRow: "1 / span 4" }} aria-hidden>
             <div className="absolute left-0 right-1/2 top-1/4 bottom-1/4 rounded-r-md border-y-2 border-r-2 border-line" />
             <div className="absolute left-1/2 right-0 top-1/2 border-t-2 border-line" />
           </div>
-          <div className="col-start-5 flex items-end pb-3" style={{ gridRow: "1" }}><ChampionCard data={data} /></div>
-          <div className="col-start-5 flex items-center" style={{ gridRow: "2 / span 2" }}>{card("F", "final")}</div>
-          <div className="col-start-5 flex flex-col justify-center" style={{ gridRow: "4" }}>
+          <div className="col-start-3 flex items-end pb-3" style={{ gridRow: "1" }}><ChampionCard data={data} /></div>
+          <div className="col-start-3 flex items-center" style={{ gridRow: "2 / span 2" }}>{card("F", "final")}</div>
+          <div className="col-start-3 flex flex-col justify-center" style={{ gridRow: "4" }}>
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-forest-900">Third place</p>
             {card("3P", "third")}
           </div>

@@ -36,7 +36,7 @@ grant usage on schema tests to anon, authenticated;
 grant execute on all functions in schema tests to anon, authenticated;
 
 
--- Fixtures: an admin, 16 players (one with an account), 8 teams, a course.
+-- Fixtures: an admin, 16 players (one with an account), 4 teams, a course.
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-000000000001', 'admin@example.com'),
   ('00000000-0000-0000-0000-000000000011', 'p1@example.com');
@@ -58,7 +58,7 @@ select ('00000000-0000-0000-0000-0000000002' || lpad(g::text, 2, '0'))::uuid, '0
        'Team ' || g, 'team-' || g,
        ('00000000-0000-0000-0000-0000000001' || lpad((g * 2 - 1)::text, 2, '0'))::uuid,
        ('00000000-0000-0000-0000-0000000001' || lpad((g * 2)::text, 2, '0'))::uuid
-from generate_series(1, 8) g;
+from generate_series(1, 4) g;
 alter table public.teams enable trigger teams_guard_changes;
 
 -- One regular-season match, final on paper (cancelled keeps the fixture small).
@@ -73,12 +73,11 @@ create function tests.slot(s text) returns uuid language sql as $$
 -- Scores a whole card: a and b are each team's gross on every hole (lower wins).
 create function tests.score(s text, a integer, b integer) returns void language sql as $$
   update public.scorecards set team_a_gross = a, team_b_gross = b where match_id = tests.slot(s) $$;
-create function tests.seeds() returns uuid[] language sql as $$ select array_agg(tests.team(g) order by g) from generate_series(1, 8) g $$;
+create function tests.seeds() returns uuid[] language sql as $$ select array_agg(tests.team(g) order by g) from generate_series(1, 4) g $$;
 create function tests.schedule() returns jsonb language sql as $$
   select jsonb_build_object(
-    '1', jsonb_build_object('date', '2027-09-02', 'course_id', '00000000-0000-0000-0000-0000000000c1', 'start_hole', 1, 'tee_times', jsonb_build_array('17:00', '17:10', '17:20', '17:30')),
-    '2', jsonb_build_object('date', '2027-09-09', 'course_id', '00000000-0000-0000-0000-0000000000c1', 'start_hole', 10, 'tee_times', jsonb_build_array('17:00', '17:10')),
-    '3', jsonb_build_object('date', '2027-09-16', 'course_id', '00000000-0000-0000-0000-0000000000c1', 'start_hole', 1, 'tee_times', jsonb_build_array('16:30', '16:40'))) $$;
+    '1', jsonb_build_object('date', '2027-09-02', 'course_id', '00000000-0000-0000-0000-0000000000c1', 'start_hole', 1, 'tee_times', jsonb_build_array('17:00', '17:10')),
+    '2', jsonb_build_object('date', '2027-09-09', 'course_id', '00000000-0000-0000-0000-0000000000c1', 'start_hole', 10, 'tee_times', jsonb_build_array('16:30', '16:40'))) $$;
 grant execute on all functions in schema tests to anon, authenticated;
 
 
@@ -101,24 +100,24 @@ select public.confirm_playoff_bracket('00000000-0000-0000-0000-0000000005d1', te
 reset role;
 select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'playoff_qualification') = 1, 'each team''s players hear they qualified');
 select tests.ok((select title like '%seed 1' from public.notifications where profile_id = '00000000-0000-0000-0000-000000000011' and kind = 'playoff_qualification'), 'the qualification names the seed');
-select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'playoff_matchup') = 1, 'players hear their quarterfinal matchup');
+select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'playoff_matchup') = 1, 'players hear their semifinal matchup');
 
 -- Schedule change.
 select tests.as_user('00000000-0000-0000-0000-000000000001');
-update public.matches set match_date = '2027-09-03' where id = tests.slot('QF1');
+update public.matches set match_date = '2027-09-03' where id = tests.slot('SF1');
 reset role;
 select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'schedule_change') = 1, 'a schedule change notifies the match''s players');
 select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'schedule_change') = 1 and tests.count('00000000-0000-0000-0000-000000000001', 'schedule_change') = 0, 'players not in the match are not told');
 
 -- Confirmation request, then the result.
 select tests.as_user('00000000-0000-0000-0000-000000000001');
-select tests.score('QF1', 4, 5);
-select public.confirm_scorecard(tests.slot('QF1'), 'team_b');
+select tests.score('SF1', 4, 5);
+select public.confirm_scorecard(tests.slot('SF1'), 'team_b');
 reset role;
 select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'confirmation_request') = 1, 'the other team is asked to confirm the scorecard');
 select tests.as_user('00000000-0000-0000-0000-000000000001');
 insert into public.notification_preferences (profile_id, kind, in_app, email) values ('00000000-0000-0000-0000-000000000001', 'result_league', true, false);
-select public.admin_finalize_match(tests.slot('QF1'));
+select public.admin_finalize_match(tests.slot('SF1'));
 reset role;
 select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'result_mine') = 1, 'players get their own match result');
 select tests.ok(tests.count('00000000-0000-0000-0000-000000000001', 'result_league') = 1, 'a member who opted in gets every league result');
@@ -131,14 +130,14 @@ insert into public.notification_preferences (profile_id, kind, in_app, email) va
 select tests.fails($$insert into public.notification_preferences (profile_id, kind, in_app, email) values ('00000000-0000-0000-0000-000000000001', 'announcement', false, false)$$, 'row-level security', 'members only set their own preferences');
 reset role;
 select tests.as_user('00000000-0000-0000-0000-000000000001');
-insert into public.match_comments (match_id, body) values (tests.slot('QF1'), 'Great match');
+insert into public.match_comments (match_id, body) values (tests.slot('SF1'), 'Great match');
 reset role;
 select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'match_comment') = 0, 'a member who turned comments off is not notified');
 select tests.as_user('00000000-0000-0000-0000-000000000011');
 delete from public.notification_preferences where kind = 'match_comment';
 reset role;
 select tests.as_user('00000000-0000-0000-0000-000000000001');
-insert into public.match_comments (match_id, body) values (tests.slot('QF1'), 'Rematch next year');
+insert into public.match_comments (match_id, body) values (tests.slot('SF1'), 'Rematch next year');
 reset role;
 select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'match_comment') = 1, 'back on the default, comments on your match notify you');
 
@@ -152,12 +151,12 @@ reset role;
 
 -- Reminders: once per match and day.
 select tests.as_user('00000000-0000-0000-0000-000000000001');
-select tests.ok(public.queue_match_reminders('2027-09-02') = 3, 'the daily job finds the day''s unfinished matches');
+select tests.ok(public.queue_match_reminders('2027-09-02') = 1, 'the daily job finds the day''s unfinished matches');
 select public.queue_match_reminders('2027-09-02');
 reset role;
 select tests.ok((select count(*) = 0 from public.notifications where kind = 'match_reminder' and profile_id = '00000000-0000-0000-0000-000000000011'), 'teams not playing that day get no reminder');
 select tests.as_user('00000000-0000-0000-0000-000000000001');
-update public.matches set match_date = '2027-09-02' where id = tests.slot('SF1');
+update public.matches set match_date = '2027-09-02' where id = tests.slot('F');
 select public.queue_match_reminders('2027-09-09');
 select public.queue_match_reminders('2027-09-09');
 reset role;
@@ -177,8 +176,8 @@ select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'announcemen
 
 -- Comments.
 select tests.as_user('00000000-0000-0000-0000-000000000011');
-select tests.fails($$insert into public.match_comments (match_id, author_id, body) values (tests.slot('QF2'), '00000000-0000-0000-0000-000000000001', 'Impersonating')$$, 'row-level security', 'members comment only as themselves');
-insert into public.match_comments (match_id, body) values (tests.slot('QF2'), 'Good luck both');
+select tests.fails($$insert into public.match_comments (match_id, author_id, body) values (tests.slot('SF2'), '00000000-0000-0000-0000-000000000001', 'Impersonating')$$, 'row-level security', 'members comment only as themselves');
+insert into public.match_comments (match_id, body) values (tests.slot('SF2'), 'Good luck both');
 select tests.fails($$select public.remove_match_comment((select id from public.match_comments where body = 'Great match'))$$, 'your own', 'members cannot remove other people''s comments');
 select public.remove_match_comment((select id from public.match_comments where body = 'Good luck both'));
 select tests.ok((select removed_at is not null from public.match_comments where body = 'Good luck both'), 'authors remove their own comments (the record is kept)');
@@ -194,20 +193,16 @@ select tests.fails($$select public.set_team_description(tests.team(2), 'Hacked')
 select tests.fails($$select public.set_my_photo('00000000-0000-0000-0000-000000000102/x.jpg')$$, 'not in your folder', 'players set only photos in their own folder');
 select tests.ok(public.set_my_photo('00000000-0000-0000-0000-000000000101/me.jpg') is null, 'players set their own profile photo');
 select tests.fails($$insert into public.league_photos (path) values ('someone-else/x.jpg')$$, 'row-level security', 'league photos are uploaded to your own folder');
-select tests.ok(tests.affected($$insert into public.league_photos (path, caption, match_id) values ('00000000-0000-0000-0000-000000000011' || '/shot.jpg', 'Hole 9', tests.slot('QF1'))$$) = 1, 'members share a photo on a match');
+select tests.ok(tests.affected($$insert into public.league_photos (path, caption, match_id) values ('00000000-0000-0000-0000-000000000011' || '/shot.jpg', 'Hole 9', tests.slot('SF1'))$$) = 1, 'members share a photo on a match');
 reset role;
 
 -- Championship.
 select tests.as_user('00000000-0000-0000-0000-000000000001');
-select tests.score('QF2', 4, 5); select public.admin_finalize_match(tests.slot('QF2'));
-select tests.score('QF3', 4, 5); select public.admin_finalize_match(tests.slot('QF3'));
-select tests.score('QF4', 4, 5); select public.admin_finalize_match(tests.slot('QF4'));
-reset role;
-select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'weekly_recap') = 1, 'the quarterfinals recap goes out when the round is done');
-select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'playoff_matchup') = 2, 'the semifinal matchup is announced to its teams');
-select tests.as_user('00000000-0000-0000-0000-000000000001');
-select tests.score('SF1', 4, 5); select public.admin_finalize_match(tests.slot('SF1'));
 select tests.score('SF2', 4, 5); select public.admin_finalize_match(tests.slot('SF2'));
+reset role;
+select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'weekly_recap') = 1, 'the semifinals recap goes out when the round is done');
+select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'playoff_matchup') = 2, 'the final matchup is announced to its teams');
+select tests.as_user('00000000-0000-0000-0000-000000000001');
 select tests.score('F', 4, 5); select public.admin_finalize_match(tests.slot('F'));
 reset role;
 select tests.ok(tests.count('00000000-0000-0000-0000-000000000011', 'championship') = 1 and tests.count('00000000-0000-0000-0000-000000000001', 'championship') = 1, 'everyone hears who won the championship');

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import {
-  AlertTriangle, Rocket, Archive, Award, CalendarDays, ChevronRight, ClipboardCheck, Flag, GitBranch, History, ListOrdered, MapPin, Scale, ShieldCheck, Trophy, Users,
+  AlertTriangle, Rocket, Archive, CalendarDays, ChevronRight, ClipboardCheck, Flag, GitBranch, History, ListOrdered, MapPin, Scale, ShieldCheck, Trophy, Users,
 } from "lucide-react";
 import { SEASON_STATUS } from "@/components/admin-nav";
 import { roundLabel, StandingsTable } from "@/components/league";
@@ -27,16 +27,15 @@ export default async function AdminPage() {
   const tools = [
     { href: "/admin/setup", icon: Rocket, title: "Season setup", detail: "Step-by-step checklist from first season to launch" },
     { href: "/admin/seasons", icon: Flag, title: "Seasons and dates", detail: "Create seasons, edit dates, publish and start" },
-    { href: "/admin/players", icon: Users, title: "Players", detail: `The 16 player positions: ${d.players.active} active` },
-    { href: seasonHref(), icon: ListOrdered, title: "Teams", detail: `The 8 permanent teams: ${d.teams} set` },
+    { href: "/admin/players", icon: Users, title: "Players", detail: `The 8 player positions: ${d.players.active} active` },
+    { href: seasonHref(), icon: ListOrdered, title: "Teams", detail: `The 4 permanent teams: ${d.teams} set` },
     { href: seasonHref("/schedule"), icon: CalendarDays, title: "Schedule", detail: "Generate, edit, postpone or cancel matches" },
     { href: seasonHref("/standings"), icon: Scale, title: "Points and tiebreakers", detail: "Win, tie and loss points and tiebreaker order" },
     { href: seasonHref("/handicaps"), icon: Scale, title: "Handicap allowances", detail: "Allowance percentages, strokes and index source" },
     { href: "/admin/courses", icon: MapPin, title: "Courses", detail: "Scorecards, tees and ratings from verified sources" },
     { href: "/admin/scorecards", icon: ClipboardCheck, title: "Scorecards and results", detail: "Confirm results and correct mistakes" },
     { href: seasonHref("/playoffs"), icon: GitBranch, title: "Playoff bracket", detail: "Confirm seeds and generate the bracket" },
-    { href: "/admin/awards", icon: Award, title: "Awards", detail: "Award types, season winners, Player of the Week" },
-    { href: seasonHref("/archive"), icon: Archive, title: "Archive season", detail: "Lock the finished season into history" },
+    { href: seasonHref("/archive"), icon: Archive, title: "Archive season", detail: "Lock the finished season once the playoffs are done" },
     { href: "/admin/audit", icon: History, title: "Audit log", detail: "Every important change and who made it" },
     { href: "/admin/access", icon: ShieldCheck, title: "Administrators", detail: "Who can manage the league" },
   ];
@@ -46,8 +45,8 @@ export default async function AdminPage() {
       <PageHeader eyebrow="Commissioner" title="Admin dashboard" description={s ? <>{s.name} · {SEASON_STATUS[s.status] ?? s.status}. Only admins can see this page.</> : "Only admins can see this page."} />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Registered players" value={<>{d.players.active}<span className="text-base font-normal text-muted"> / 16</span></>} hint={`${d.players.linked} signed up · ${d.players.invited} invited`} />
-        <StatTile label="Active teams" value={<>{d.teams}<span className="text-base font-normal text-muted"> / 8</span></>} hint={s?.name ?? "No season yet"} />
+        <StatTile label="Registered players" value={<>{d.players.active}<span className="text-base font-normal text-muted"> / 8</span></>} hint={`${d.players.linked} signed up · ${d.players.invited} invited`} />
+        <StatTile label="Active teams" value={<>{d.teams}<span className="text-base font-normal text-muted"> / 4</span></>} hint={s?.name ?? "No season yet"} />
         <StatTile label="Current season" value={<span className="text-lg">{s ? (SEASON_STATUS[s.status] ?? s.status) : "–"}</span>} hint={s ? `${formatMatchDate(s.startDate, { weekday: false })} to ${formatMatchDate(s.endDate, { weekday: false })}` : "Create one to begin"} />
         <StatTile label="Matches completed" value={d.counts.completed} hint={`of ${d.counts.total}${d.counts.cancelled ? ` · ${d.counts.cancelled} cancelled` : ""}`} />
         <StatTile label="Matches remaining" value={d.counts.remaining} hint="Not yet final" />

@@ -44,7 +44,7 @@ export interface MatchSummary {
   startHole: number;
   finishHole: number;
   teeId: string | null;
-  /** Bracket position for playoff matches (QF1-QF4, SF1, SF2, F, 3P). */
+  /** Bracket position for playoff matches (SF1, SF2, F, 3P). */
   bracketSlot: string | null;
   status: MatchStatus;
   teamA: Pick<Team, "id" | "name" | "slug">;
@@ -333,7 +333,7 @@ export interface BracketData {
   seeds: { seed: number; teamId: string }[];
   teams: Record<string, { id: string; name: string; slug: string; players: string; record: string; points: number }>;
   slots: Record<string, {
-    slot: string; label: string; round: 1 | 2 | 3; matchId: string | null; status: string | null; date: string | null; teeTime: string | null;
+    slot: string; label: string; round: 1 | 2; matchId: string | null; status: string | null; date: string | null; teeTime: string | null;
     courseName: string | null; nine: string | null; margin: string | null; final: boolean;
     top: { teamId: string | null; seed: number | null; placeholder: string; holesWon: number | null; won: boolean; lost: boolean };
     bottom: { teamId: string | null; seed: number | null; placeholder: string; holesWon: number | null; won: boolean; lost: boolean };
@@ -345,7 +345,7 @@ export interface BracketData {
   /** Reasons the seeds can't be confirmed yet (admin view). */
   problems: string[];
   regular: { total: number; unfinished: number; lastDate: string | null };
-  schedule: Record<"1" | "2" | "3", { date: string; courseId: string; courseName: string; startHole: number; teeTimes: string[] }> | null;
+  schedule: Record<"1" | "2", { date: string; courseId: string; courseName: string; startHole: number; teeTimes: string[] }> | null;
   events: { id: number; kind: string; at: string; teamName: string | null; slot: string | null; reason: string | null; actorName: string | null; margin: string | null }[];
   /** Playoff scores entered, so seeds can no longer be reopened. */
   started: boolean;
