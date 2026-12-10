@@ -145,6 +145,16 @@ async function sendInvite(email: string, fullName: string) {
   return error;
 }
 
+async function sendPasswordLink(email: string) {
+  const admin = createAdminClient();
+  if (!admin) throw new Error("Invitations need the Supabase secret key. Add SUPABASE_SECRET_KEY in Vercel (see docs/supabase-setup.md), redeploy, and try again.");
+  const origin = await siteOrigin();
+  const { error } = await admin.auth.resetPasswordForEmail(email, {
+    redirectTo: `${origin}/auth/confirm?next=${encodeURIComponent("/account/password?welcome=1")}`,
+  });
+  return error;
+}
+
 export async function invitePlayer(_: ActionState, formData: FormData): Promise<ActionState> {
   return run(async () => {
     const { db } = await adminDb();
@@ -154,12 +164,15 @@ export async function invitePlayer(_: ActionState, formData: FormData): Promise<
     const { data: emails } = await db.rpc("admin_player_emails");
     const email = ((emails ?? []) as { player_id: string; email: string }[]).find((e) => e.player_id === id)?.email;
     if (!email) throw new Error("This player has no email address on file.");
-    if (row.user_id) throw new Error("This player already has an account.");
-
-    const inviteError = await sendInvite(email, `${row.first_name} ${row.last_name}`);
+    // Someone who already has a login (say they clicked an earlier invite but
+    // never set a password) gets a fresh link to set one instead.
+    const inviteError = row.user_id ? { message: "already registered" } : await sendInvite(email, `${row.first_name} ${row.last_name}`);
     if (inviteError) {
-      if (/already/i.test(inviteError.message)) throw new Error("That email already has an account. It will link to this player automatically.");
-      throw new Error(`Supabase could not send the invitation: ${inviteError.message}`);
+      if (!/already/i.test(inviteError.message)) throw new Error(`Supabase could not send the invitation: ${inviteError.message}`);
+      const linkError = await sendPasswordLink(email);
+      if (linkError) throw new Error(`Supabase could not send the link: ${linkError.message}`);
+      await db.from("players").update({ invited_at: new Date().toISOString() }).eq("id", id);
+      return `${row.first_name} already has a login, so a new link to set a password was sent to ${email}.`;
     }
     await db.from("players").update({ invited_at: new Date().toISOString() }).eq("id", id);
     return `Invitation sent to ${email}.`;

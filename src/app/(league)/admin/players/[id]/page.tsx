@@ -67,7 +67,10 @@ export default async function AdminPlayerPage({ params, searchParams }: PageProp
           <CardHeader title="Account and invitation" icon={<Mail className="size-4" />} />
           <div className="space-y-3 px-4 py-4 text-sm sm:px-5">
             {p.account === "linked" ? (
-              <p className="text-muted">{p.firstName} has an account and can sign in.</p>
+              <>
+                <p className="text-muted">{p.firstName} has an account and can sign in. If their link expired or they never set a password, send a new one.</p>
+                {p.isActive && <ActionForm action={invitePlayer} hidden={hidden} submitLabel="Send a new sign-in link" pendingLabel="Sending…" />}
+              </>
             ) : (
               <>
                 <p className="text-muted">
