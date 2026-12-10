@@ -2,7 +2,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { sendEmailsSoon } from "@/lib/email";
+import { sendEmailsSoon, siteUrl } from "@/lib/email";
 import { confirmPhrase } from "@/lib/league/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -72,7 +72,17 @@ export function slugify(s: string) {
   return s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "team";
 }
 
+/**
+ * Where email links (invites, password resets) should send people. In
+ * production that is always the public site address, never the address the
+ * admin happens to be using: a Vercel deployment URL sits behind Vercel's
+ * login wall, so players can't open it.
+ */
 export async function siteOrigin() {
+  if (process.env.VERCEL_ENV === "production") {
+    const fixed = siteUrl();
+    if (fixed) return fixed;
+  }
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
   const proto = h.get("x-forwarded-proto") ?? (host?.startsWith("localhost") ? "http" : "https");
