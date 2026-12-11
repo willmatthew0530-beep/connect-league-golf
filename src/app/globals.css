@@ -20,7 +20,7 @@
   --color-loss: #a14a3f;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
@@ -60,4 +60,10 @@ th a {
   background-image:
     radial-gradient(ellipse 120% 90% at 100% 0%, rgba(184, 150, 78, 0.10), transparent 60%),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.045' stroke-width='1'%3E%3Cpath d='M-20 60 C 40 20, 90 100, 150 60 S 260 40, 260 80'/%3E%3Cpath d='M-20 90 C 40 50, 90 130, 150 90 S 260 70, 260 110'/%3E%3Cpath d='M-20 120 C 40 80, 90 160, 150 120 S 260 100, 260 140'/%3E%3Cpath d='M-20 150 C 40 110, 90 190, 150 150 S 260 130, 260 170'/%3E%3Cpath d='M-20 180 C 40 140, 90 220, 150 180 S 260 160, 260 200'/%3E%3Cpath d='M-20 30 C 40 -10, 90 70, 150 30 S 260 10, 260 50'/%3E%3Cpath d='M-20 210 C 40 170, 90 250, 150 210 S 260 190, 260 230'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Headings and big numbers: the same plain sans as the body, just bolder. */
+.font-display {
+  font-weight: 700;
+  letter-spacing: -0.015em;
 }

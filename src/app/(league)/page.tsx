@@ -50,6 +50,9 @@ export default async function HomePage() {
   // The playoffs card shows once the regular season is over or the bracket is set.
   const regularDone = progress.totalMatches > 0 && bracket !== null && bracket.regular.unfinished === 0;
   const playoffs = bracket && (season.status === "playoffs" || season.status === "completed" || bracket.state === "confirmed" || regularDone) ? bracket : null;
+  const firstName = (myTeam?.players.find((p) => p.id === viewer?.playerId)?.firstName ?? viewer?.name.split(" ")[0]) || null;
+  const myRow = myTeam ? standings.find((r) => r.team.id === myTeam.id) ?? null : null;
+  const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
   const firstNames = (id: string) => teams.find((t) => t.id === id)?.players.map((p) => p.firstName).join(" & ") ?? "";
   const enterScoresHref = myNext ? `/matches/${myNext.id}` : "/matches?team=mine";
 
@@ -65,10 +68,19 @@ export default async function HomePage() {
           <path d="M118 41 L168 58 L118 76 Z" fill="#b8964e" />
         </svg>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-500">Hidden Lake Golf Club · {STATUS_LABEL[season.status]}</p>
-        <h1 className="mt-2 font-display text-3xl sm:text-4xl">{season.name}</h1>
+        {firstName && <p className="mt-3 text-lg text-forest-100/90">Hey {firstName} 👋</p>}
+        <h1 className={`${firstName ? "mt-0.5" : "mt-2"} font-display text-3xl sm:text-4xl`}>{season.name}</h1>
         <p className="mt-1 text-sm text-forest-100/70">
           {formatMatchDate(season.startDate, { year: true })} to {formatMatchDate(season.endDate, { year: true })} · {teams.length} teams
         </p>
+
+        {myTeam && (
+          <Link href={`/teams/${myTeam.id}`} className="mt-4 inline-flex max-w-full items-center gap-2.5 rounded-full bg-white/10 py-1.5 pl-1.5 pr-4 text-sm hover:bg-white/15">
+            <TeamMark name={myTeam.name} size="sm" />
+            <span className="truncate font-semibold">{myTeam.name}</span>
+            {myRow && myRow.matchesPlayed > 0 && <span className="tabular shrink-0 text-forest-100/75">{ordinal(myRow.rank)} · {myRow.wins}-{myRow.losses}-{myRow.ties}</span>}
+          </Link>
+        )}
 
         <div className="mt-6 max-w-xl">
           <div className="flex items-baseline justify-between text-sm">
@@ -112,7 +124,7 @@ export default async function HomePage() {
                   <span className="text-sm font-semibold text-forest-900">{featured.teamA.name}</span>
                   <span className="-mt-1.5 text-xs text-muted">{firstNames(featured.teamA.id)}</span>
                 </div>
-                <span className="font-display text-xl italic text-gold-600">vs</span>
+                <span className="text-sm font-bold uppercase tracking-widest text-gold-600">vs</span>
                 <div className="flex flex-col items-center gap-2">
                   <TeamMark name={featured.teamB.name} size="lg" />
                   <span className="text-sm font-semibold text-forest-900">{featured.teamB.name}</span>

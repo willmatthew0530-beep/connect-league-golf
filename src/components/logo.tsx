@@ -1,10 +1,12 @@
-// The league mark: two golfers shaking hands on a green badge with a gold border.
+// The league mark: two golfers shaking hands over "CLG" on a green badge
+// with a gold border.
 export function LogoMark({ className = "h-10 w-8" }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 80" className={className} aria-hidden>
 <rect x="2" y="2" width="60" height="76" rx="11" fill="#0b2a1f" stroke="#b8964e" strokeWidth="2.5"/>
 <rect x="6.5" y="6.5" width="51" height="67" rx="8" fill="none" stroke="#b8964e" strokeOpacity="0.45" strokeWidth="1"/>
-<path d="M9 65.4 Q32 61.4 55 65.4" fill="none" stroke="#b8964e" strokeWidth="1.6" strokeLinecap="round"/>
+<g transform="translate(3.2 -1.5) scale(0.9)">
+<path d="M9 65.4 Q32 61.4 55 65.4" fill="none" stroke="#b8964e" strokeWidth="1.8" strokeLinecap="round"/>
 <g fill="#f1e6c8">
 <path d="M15.6 18.6 Q15.8 13.6 20 13.4 Q24.2 13.6 24.6 17.8 L28 18.6 Q24 19.3 15.6 18.6 Z"/>
 <circle cx="20" cy="20" r="4.1"/>
@@ -28,6 +30,8 @@ export function LogoMark({ className = "h-10 w-8" }: { className?: string }) {
 <path d="M10.8 62.8 L7.6 64.4 L11.4 64.7 Z"/>
 </g></g>
 <circle cx="32" cy="34.6" r="2" fill="#f1e6c8"/>
+</g>
+<text x="32" y="70.5" textAnchor="middle" fontFamily="Arial, Helvetica, sans-serif" fontWeight="800" fontSize="10" letterSpacing="2" fill="#b8964e">CLG</text>
 </svg>
   );
 }
