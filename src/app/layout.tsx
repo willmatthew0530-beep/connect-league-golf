@@ -8,6 +8,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: { default: "Connect League Golf", template: "%s · Connect League Golf" },
   description: "Private 2v2 scramble match-play league at Hidden Lake Golf Club.",
+  appleWebApp: { capable: true, title: "CLG", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {
