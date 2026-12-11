@@ -4,6 +4,8 @@ import { Archive, Award, CalendarDays, ChevronRight, Flag, ListOrdered, Lock, Ne
 import { ActionForm, Field, SelectField } from "@/components/admin-forms";
 import { BackLink, Notice, SEASON_STATUS } from "@/components/admin-nav";
 import { Card, CardHeader, EmptyState, PageHeader, TeamMark } from "@/components/ui";
+import { PhotoUploadForm } from "@/components/photo-upload";
+import { removeTeamPhoto, uploadTeamPhoto } from "@/lib/social-actions";
 import {
   changePartners, createTeam, deleteSeason, deleteTeam, renameTeam, setSeasonStatus, updateSeason,
 } from "@/lib/admin/actions";
@@ -79,6 +81,15 @@ export default async function AdminSeasonPage({ params }: PageProps<"/admin/seas
                           <ActionForm action={renameTeam} hidden={{ id: t.id }} submitLabel="Save name">
                             <Field label="Team name" name="name" defaultValue={t.name} required />
                           </ActionForm>
+                          <div className="space-y-2">
+                            <p className="text-sm font-medium text-ink">Team photo</p>
+                            {t.logoUrl && (
+                              // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL
+                              <img src={t.logoUrl} alt={`${t.name} team photo`} className="aspect-[3/2] w-full max-w-xs rounded-lg object-cover" />
+                            )}
+                            <PhotoUploadForm action={uploadTeamPhoto} hidden={{ id: t.id }} submitLabel={t.logoUrl ? "Replace photo" : "Upload photo"} maxSide={1600} />
+                            {t.logoUrl && <ActionForm action={removeTeamPhoto} hidden={{ id: t.id }} submitLabel="Remove photo" variant="secondary" />}
+                          </div>
                           {canChangePartners ? (
                             <ActionForm action={changePartners} hidden={{ id: t.id, season_id: season.id, name: t.name }} submitLabel="Save partners">
                               <div className="grid gap-3 sm:grid-cols-2">

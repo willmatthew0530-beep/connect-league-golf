@@ -17,7 +17,7 @@ export function PageHeader({ eyebrow, title, description, action }: { eyebrow?: 
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-line bg-white shadow-[0_1px_2px_rgba(11,42,31,0.04)] ${className}`}>{children}</section>;
+  return <section className={`rounded-2xl border border-line/80 bg-white shadow-[0_1px_2px_rgba(11,42,31,0.04),0_4px_16px_-6px_rgba(11,42,31,0.08)] ${className}`}>{children}</section>;
 }
 
 export function CardHeader({ title, href, linkLabel, icon }: { title: string; href?: string; linkLabel?: string; icon?: ReactNode }) {
@@ -86,15 +86,7 @@ export function ButtonLink({ href, children, variant = "primary", className = ""
 }
 
 /** A small round monogram for a team, used where a logo would go. */
-export function TeamMark({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
-  const letters = name.replace(/^team\s+/i, "").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-  const dims = { sm: "size-7 text-[11px]", md: "size-9 text-xs", lg: "size-14 text-lg" }[size];
-  return (
-    <span className={`inline-flex shrink-0 items-center justify-center rounded-full bg-forest-900 font-semibold tracking-wide text-gold-500 ring-1 ring-gold-500/40 ${dims}`} aria-hidden>
-      {letters || "?"}
-    </span>
-  );
-}
+export { TeamMark } from "./team-colors";
 
 /** Player photo, or initials when there is no photo. */
 export function Avatar({ name, url, size = "md" }: { name: { firstName: string; lastName: string }; url?: string | null; size?: "sm" | "md" | "lg" | "xl" }) {

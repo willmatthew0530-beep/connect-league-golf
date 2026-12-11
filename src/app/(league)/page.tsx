@@ -50,14 +50,20 @@ export default async function HomePage() {
   // The playoffs card shows once the regular season is over or the bracket is set.
   const regularDone = progress.totalMatches > 0 && bracket !== null && bracket.regular.unfinished === 0;
   const playoffs = bracket && (season.status === "playoffs" || season.status === "completed" || bracket.state === "confirmed" || regularDone) ? bracket : null;
+  const firstNames = (id: string) => teams.find((t) => t.id === id)?.players.map((p) => p.firstName).join(" & ") ?? "";
   const enterScoresHref = myNext ? `/matches/${myNext.id}` : "/matches?team=mine";
 
   return (
     <div className="space-y-6">
       {/* Season hero */}
-      <section className="relative overflow-hidden rounded-2xl bg-forest-900 px-5 py-6 text-white sm:px-8 sm:py-8">
-        <div className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full border border-gold-500/20" aria-hidden />
-        <div className="pointer-events-none absolute -right-4 -top-4 size-40 rounded-full border border-gold-500/10" aria-hidden />
+      <section className="course-lines relative overflow-hidden rounded-3xl bg-forest-900 px-5 py-6 text-white shadow-[0_12px_32px_-12px_rgba(7,29,21,0.55)] sm:px-8 sm:py-8">
+        <svg viewBox="0 0 200 200" className="pointer-events-none absolute -right-10 -top-6 size-48 opacity-25 sm:size-64 sm:opacity-30" aria-hidden>
+          <ellipse cx="110" cy="160" rx="80" ry="22" fill="#1d5a41" />
+          <ellipse cx="110" cy="160" rx="56" ry="14" fill="#245f46" />
+          <circle cx="118" cy="159" r="4" fill="#071d15" />
+          <line x1="118" y1="158" x2="118" y2="40" stroke="#f1e6c8" strokeWidth="3" strokeLinecap="round" />
+          <path d="M118 41 L168 58 L118 76 Z" fill="#b8964e" />
+        </svg>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-500">Hidden Lake Golf Club · {STATUS_LABEL[season.status]}</p>
         <h1 className="mt-2 font-display text-3xl sm:text-4xl">{season.name}</h1>
         <p className="mt-1 text-sm text-forest-100/70">
@@ -75,8 +81,8 @@ export default async function HomePage() {
                   : `Round ${progress.completedWeeks} of ${progress.totalWeeks} complete`}
             </span>
           </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-forest-800" role="progressbar" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100} aria-label="Matches completed">
-            <div className="h-full rounded-full bg-gold-500" style={{ width: `${progress.percent}%` }} />
+          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-forest-950/60 ring-1 ring-white/5" role="progressbar" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100} aria-label="Matches completed">
+            <div className="h-full rounded-full bg-gradient-to-r from-gold-600 to-gold-500" style={{ width: `${progress.percent}%` }} />
           </div>
           <p className="tabular mt-1.5 text-xs text-forest-100/60">{progress.finalMatches} of {progress.totalMatches} matches played</p>
         </div>
@@ -104,16 +110,18 @@ export default async function HomePage() {
                 <div className="flex flex-col items-center gap-2">
                   <TeamMark name={featured.teamA.name} size="lg" />
                   <span className="text-sm font-semibold text-forest-900">{featured.teamA.name}</span>
+                  <span className="-mt-1.5 text-xs text-muted">{firstNames(featured.teamA.id)}</span>
                 </div>
-                <span className="font-display text-lg text-gold-600">vs</span>
+                <span className="font-display text-xl italic text-gold-600">vs</span>
                 <div className="flex flex-col items-center gap-2">
                   <TeamMark name={featured.teamB.name} size="lg" />
                   <span className="text-sm font-semibold text-forest-900">{featured.teamB.name}</span>
+                  <span className="-mt-1.5 text-xs text-muted">{firstNames(featured.teamB.id)}</span>
                 </div>
               </div>
-              <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm text-muted">
-                <span className="flex items-center gap-1"><MapPin className="size-4" aria-hidden />{featured.courseName} · {nineLabel(featured)}</span>
-                {featured.teeTime && <span className="flex items-center gap-1"><Clock className="size-4" aria-hidden />{formatTeeTime(featured.teeTime)}</span>}
+              <div className="mt-5 flex flex-wrap justify-center gap-2 text-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-forest-50 px-3 py-1 text-forest-900"><MapPin className="size-4 text-forest-700" aria-hidden />{featured.courseName} · {nineLabel(featured)}</span>
+                {featured.teeTime && <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-100 px-3 py-1 font-semibold text-forest-900"><Clock className="size-4 text-gold-600" aria-hidden />{formatTeeTime(featured.teeTime)}</span>}
               </div>
             </Link>
           ) : (

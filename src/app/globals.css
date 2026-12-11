@@ -9,7 +9,7 @@
   --color-forest-600: #1d5a41;
   --color-forest-100: #e3ece6;
   --color-forest-50: #f1f6f2;
-  --color-surface: #f4f5f2;   /* page background: light grey */
+  --color-surface: #f3f4ef;   /* page background: warm light grey */
   --color-line: #e2e5e0;      /* borders and rules */
   --color-gold-600: #9c7c3a;
   --color-gold-500: #b8964e;
@@ -53,4 +53,11 @@ td a,
 th a {
   padding-block: 0.625rem;
   margin-block: -0.625rem;
+}
+
+/* Faint contour lines, like a course yardage book, on dark green panels. */
+.course-lines {
+  background-image:
+    radial-gradient(ellipse 120% 90% at 100% 0%, rgba(184, 150, 78, 0.10), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.045' stroke-width='1'%3E%3Cpath d='M-20 60 C 40 20, 90 100, 150 60 S 260 40, 260 80'/%3E%3Cpath d='M-20 90 C 40 50, 90 130, 150 90 S 260 70, 260 110'/%3E%3Cpath d='M-20 120 C 40 80, 90 160, 150 120 S 260 100, 260 140'/%3E%3Cpath d='M-20 150 C 40 110, 90 190, 150 150 S 260 130, 260 170'/%3E%3Cpath d='M-20 180 C 40 140, 90 220, 150 180 S 260 160, 260 200'/%3E%3Cpath d='M-20 30 C 40 -10, 90 70, 150 30 S 260 10, 260 50'/%3E%3Cpath d='M-20 210 C 40 170, 90 250, 150 210 S 260 190, 260 230'/%3E%3C/g%3E%3C/svg%3E");
 }

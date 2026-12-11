@@ -5,9 +5,10 @@ import { ActionForm } from "@/components/admin-forms";
 import { MatchCard } from "@/components/league";
 import { StatLineTable } from "@/components/stats";
 import { Avatar, Card, CardHeader, EmptyState, formatHandicap, StatTile, TeamMark } from "@/components/ui";
-import { getTeamProfile, getViewer } from "@/lib/data/league";
+import { getSeasonData, getTeamProfile, getViewer } from "@/lib/data/league";
+import { PhotoUploadForm } from "@/components/photo-upload";
 import { formatNumber, signed } from "@/lib/league/dashboard";
-import { saveTeamDescription } from "@/lib/social-actions";
+import { removeTeamPhoto, saveTeamDescription, uploadTeamPhoto } from "@/lib/social-actions";
 
 export const metadata = { title: "Team" };
 
@@ -20,6 +21,7 @@ export default async function TeamPage({ params }: PageProps<"/teams/[id]">) {
   const upcoming = t.matches.filter((m) => m.status !== "final" && m.status !== "cancelled");
   const canEdit = Boolean(viewer?.isAdmin || (viewer?.playerId && t.players.some((p) => p.id === viewer.playerId)));
   const description = t.team.description?.trim() || null;
+  const photo = (await getSeasonData(t.season.id)).teams.find((x) => x.id === t.team.id)?.logoUrl ?? null;
 
   return (
     <div className="space-y-5">
@@ -27,7 +29,15 @@ export default async function TeamPage({ params }: PageProps<"/teams/[id]">) {
         <ChevronLeft className="size-4" aria-hidden />Standings
       </Link>
 
-      <section className="rounded-2xl bg-forest-900 px-5 py-6 text-white sm:px-8">
+      <section className="course-lines overflow-hidden rounded-3xl bg-forest-900 text-white shadow-[0_12px_32px_-12px_rgba(7,29,21,0.55)]">
+        {photo && (
+          <div className="relative">
+            {/* eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL */}
+            <img src={photo} alt={`${t.team.name} team photo`} className="aspect-[16/9] max-h-96 w-full object-cover sm:aspect-[21/9]" />
+            <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-forest-900 to-transparent" aria-hidden />
+          </div>
+        )}
+        <div className="px-5 py-6 sm:px-8">
         <div className="flex items-center gap-4">
           <TeamMark name={t.team.name} size="lg" />
           <div className="min-w-0">
@@ -67,6 +77,16 @@ export default async function TeamPage({ params }: PageProps<"/teams/[id]">) {
               </span>
             </Link>
           ))}
+        </div>
+        {canEdit && (
+          <details className="mt-1 max-w-2xl">
+            <summary className="inline-flex min-h-10 cursor-pointer list-none items-center text-sm font-medium text-gold-500 hover:text-gold-100">{photo ? "Change team photo" : "Add a team photo"}</summary>
+            <div className="mt-2 space-y-3 rounded-xl bg-white p-4 text-ink">
+              <PhotoUploadForm action={uploadTeamPhoto} hidden={{ id: t.team.id }} submitLabel={photo ? "Replace photo" : "Upload photo"} />
+              {photo && <ActionForm action={removeTeamPhoto} hidden={{ id: t.team.id }} submitLabel="Remove photo" variant="secondary" />}
+            </div>
+          </details>
+        )}
         </div>
       </section>
 

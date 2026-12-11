@@ -74,9 +74,10 @@ export function MobileTabBar({ isAdmin }: { isAdmin: boolean }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium ${active ? "text-gold-500" : "text-forest-100/70"}`}
+                className={`relative flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] font-medium ${active ? "text-gold-500" : "text-forest-100/70"}`}
               >
-                <Icon className="size-5" aria-hidden />
+                {active && <span className="absolute inset-x-5 top-0 h-0.5 rounded-b-full bg-gold-500" aria-hidden />}
+                <span className={`flex h-7 w-12 items-center justify-center rounded-full ${active ? "bg-gold-500/15" : ""}`}><Icon className="size-5" aria-hidden /></span>
                 {label}
               </Link>
             </li>

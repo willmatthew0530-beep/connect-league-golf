@@ -91,6 +91,12 @@ export const getSeasonData = cache(async (seasonId: string) => {
     getStandingsRules(seasonId),
   ]);
   const teams = toTeams(teamRows, players);
+  // Team photos are stored paths; turn them into short-lived links.
+  const stored = teams.map((t) => t.logoUrl).filter((u): u is string => Boolean(u) && !/^https?:/i.test(u as string));
+  if (stored.length) {
+    const signed = await src.photoUrls(stored);
+    for (const t of teams) if (t.logoUrl && !/^https?:/i.test(t.logoUrl)) t.logoUrl = signed.get(t.logoUrl) ?? null;
+  }
   const finals = matchRows.filter((m) => m.stage === "regular" && m.status === "final");
   const cards = await src.scorecardsFor(finals.map((m) => m.id));
   const results = toStandingsMatches(finals, cards);

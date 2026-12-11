@@ -40,7 +40,7 @@ export function MatchCard({ match, highlightTeamId }: { match: MatchSummary; hig
   return (
     <Link
       href={`/matches/${match.id}`}
-      className={`block rounded-lg border bg-white px-4 py-3 transition-colors hover:border-forest-600 ${mine ? "border-gold-500" : "border-line"}`}
+      className={`block rounded-xl border bg-white px-4 py-3 shadow-[0_1px_2px_rgba(11,42,31,0.04)] transition hover:-translate-y-px hover:border-forest-600 hover:shadow-md ${mine ? "border-gold-500 ring-1 ring-gold-500/30" : "border-line"}`}
     >
       <div className="mb-2 flex items-center justify-between gap-2 text-xs text-muted">
         <span>
@@ -104,12 +104,15 @@ export function StandingsTable({ rows, compact = false, highlightTeamId }: { row
               <tr key={r.team.id} className={`border-b border-line last:border-0 ${highlightTeamId === r.team.id ? "bg-gold-100/50" : ""}`}>
                 <td className="py-2.5 pl-4 pr-1 sm:pl-5"><RankBadge row={r} /></td>
                 <td className="py-2.5 pr-2">
-                  <Link href={`/teams/${r.team.id}`} className="block truncate font-medium text-ink hover:text-forest-700">{r.team.name}</Link>
+                  <Link href={`/teams/${r.team.id}`} className="flex min-w-0 items-center gap-2.5 font-medium text-ink hover:text-forest-700">
+                    <TeamMark name={r.team.name} size="sm" />
+                    <span className="truncate">{r.team.name}</span>
+                  </Link>
                 </td>
                 <td className="px-2 py-2.5 text-center text-muted">{r.matchesPlayed}</td>
                 <td className="px-2 py-2.5 text-center">{r.wins}-{r.losses}-{r.ties}</td>
                 <td className="px-2 py-2.5 text-center"><Diff n={r.holeDifferential} /></td>
-                <td className="py-2.5 pl-2 pr-4 text-right font-semibold text-forest-900 sm:pr-5">{pts(r.points)}</td>
+                <td className="py-2.5 pl-2 pr-4 text-right font-display text-lg font-semibold text-forest-900 sm:pr-5">{pts(r.points)}</td>
               </tr>
             ))}
           </tbody>

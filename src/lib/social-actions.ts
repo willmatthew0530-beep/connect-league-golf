@@ -6,6 +6,7 @@ import { friendly, type ActionState } from "@/lib/admin/helpers";
 import { sendEmailsSoon } from "@/lib/email";
 import { NOTIFICATION_KINDS } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 // Member actions: notifications, preferences, comments, photos, team
 // descriptions, and the commissioner's announcements. The database enforces
@@ -222,4 +223,60 @@ export async function removeLeaguePhoto(_: ActionState, formData: FormData): Pro
     await db.storage.from("league-photos").remove([data[0].path as string]);
     return "Photo removed.";
   }, ["/clubhouse", "/matches"]);
+}
+
+// ---------------------------------------------------------------------------
+// Team photos: the commissioner or either partner can set one. Stored in
+// player-photos under teams/<team id>/ with the server key, after checking
+// who is asking.
+// ---------------------------------------------------------------------------
+
+async function teamPhotoAccess(teamId: string) {
+  const { db } = await member();
+  const [{ data: team }, { data: isAdmin }, { data: playerId }] = await Promise.all([
+    db.from("teams").select("id, player_1_id, player_2_id, logo_url").eq("id", teamId).maybeSingle(),
+    db.rpc("is_admin"),
+    db.rpc("current_player_id"),
+  ]);
+  if (!team) throw new Error("That team doesn't exist.");
+  if (!isAdmin && playerId !== team.player_1_id && playerId !== team.player_2_id) throw new Error("Only the team's players or the commissioner can change its photo.");
+  const admin = createAdminClient();
+  if (!admin) throw new Error("Team photos need the Supabase secret key in Vercel.");
+  return { admin, old: (team.logo_url as string | null) ?? null };
+}
+
+async function dropTeamPhoto(admin: NonNullable<ReturnType<typeof createAdminClient>>, path: string | null) {
+  if (!path || /^https?:/i.test(path)) return;
+  // A team carried into a new season shares its photo; keep it while in use.
+  const { count } = await admin.from("teams").select("id", { count: "exact", head: true }).eq("logo_url", path);
+  if (!count) await admin.storage.from("player-photos").remove([path]);
+}
+
+const TEAM_PATHS = ["/", "/standings", "/teams", "/matches", "/admin"];
+
+export async function uploadTeamPhoto(_: ActionState, formData: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const teamId = uuid.parse(formData.get("id"));
+    const { admin, old } = await teamPhotoAccess(teamId);
+    const { file, ext } = photoFile(formData, 4);
+    const path = `teams/${teamId}/${Date.now()}.${ext}`;
+    const { error: upErr } = await admin.storage.from("player-photos").upload(path, file, { contentType: file.type, upsert: false });
+    if (upErr) throw new Error(upErr.message);
+    const { error } = await admin.from("teams").update({ logo_url: path }).eq("id", teamId);
+    if (error) throw new Error(error.message);
+    await dropTeamPhoto(admin, old);
+    return "Team photo updated.";
+  }, TEAM_PATHS);
+}
+
+export async function removeTeamPhoto(_: ActionState, formData: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const teamId = uuid.parse(formData.get("id"));
+    const { admin, old } = await teamPhotoAccess(teamId);
+    if (!old) return "No photo to remove.";
+    const { error } = await admin.from("teams").update({ logo_url: null }).eq("id", teamId);
+    if (error) throw new Error(error.message);
+    await dropTeamPhoto(admin, old);
+    return "Team photo removed.";
+  }, TEAM_PATHS);
 }
