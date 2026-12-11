@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { CalendarDays, Clock, Flag, ListOrdered, MapPin, PenLine, Trophy } from "lucide-react";
+import { CalendarDays, Clock, Flag, ListOrdered, MapPin, Play, Trophy } from "lucide-react";
+import { playHref, PlayButton } from "@/components/match-day";
 import { PlayoffsCard } from "@/components/playoffs-card";
 import { MatchCard, nineLabel, roundLabel, StandingsTable } from "@/components/league";
 import { ButtonLink, Card, CardHeader, EmptyState, TeamMark } from "@/components/ui";
 import { getBracket, getCurrentSeason, getSeasonData, getViewer } from "@/lib/data/league";
 import {
-  formatMatchDate, formatTeeTime, leagueToday, nextMatch, recentResults, seasonProgress, upcomingMatches,
+  currentMatch, formatMatchDate, formatTeeTime, leagueToday, matchPhase, nextMatch, recentResults, seasonProgress, upcomingMatches,
 } from "@/lib/league/dashboard";
 import type { Season } from "@/lib/league/types";
 
@@ -54,7 +55,8 @@ export default async function HomePage() {
   const myRow = myTeam ? standings.find((r) => r.team.id === myTeam.id) ?? null : null;
   const ordinal = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th"}`;
   const firstNames = (id: string) => teams.find((t) => t.id === id)?.players.map((p) => p.firstName).join(" & ") ?? "";
-  const enterScoresHref = myNext ? `/matches/${myNext.id}` : "/matches?team=mine";
+  const playNow = currentMatch(matches, today, myTeam?.id);
+  const playLive = playNow ? matchPhase(playNow, today) === "live" : false;
 
   return (
     <div className="space-y-6">
@@ -100,7 +102,11 @@ export default async function HomePage() {
         </div>
 
         <div className="mt-6 grid grid-cols-2 gap-3 sm:flex">
-          <ButtonLink href={enterScoresHref} variant="gold"><PenLine className="size-4" aria-hidden />Enter scores</ButtonLink>
+          {playNow ? (
+            <ButtonLink href={playHref(playNow.id)} variant="gold"><Play className="size-4 fill-current" aria-hidden />{playLive ? "Continue match" : "Begin match"}</ButtonLink>
+          ) : (
+            <ButtonLink href={myTeam ? "/matches?team=mine" : "/matches"} variant="gold"><CalendarDays className="size-4" aria-hidden />{myTeam ? "My matches" : "Matches"}</ButtonLink>
+          )}
           <Link href="/standings" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-forest-100/25 px-4 text-sm font-semibold text-white hover:bg-forest-800">
             <ListOrdered className="size-4" aria-hidden />Standings
           </Link>
@@ -114,6 +120,7 @@ export default async function HomePage() {
         <Card className="lg:col-span-1">
           <CardHeader title={myTeam ? "Your next match" : "Next match"} icon={<CalendarDays className="size-4" />} href="/matches" linkLabel="Schedule" />
           {featured ? (
+            <>
             <Link href={`/matches/${featured.id}`} className="block px-4 py-5 sm:px-5">
               <p className="text-xs font-medium uppercase tracking-wider text-muted">
                 {roundLabel(featured)} · {formatMatchDate(featured.date)}
@@ -136,6 +143,8 @@ export default async function HomePage() {
                 {featured.teeTime && <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-100 px-3 py-1 font-semibold text-forest-900"><Clock className="size-4 text-gold-600" aria-hidden />{formatTeeTime(featured.teeTime)}</span>}
               </div>
             </Link>
+            {myNext && <div className="-mt-1 px-4 pb-5 sm:px-5"><PlayButton match={featured} today={today} className="w-full" /></div>}
+            </>
           ) : (
             <EmptyState icon={<CalendarDays className="size-5" />} title={matches.length === 0 ? "Schedule coming soon" : "No more matches scheduled"}>
               {matches.length === 0 ? "Matchups and dates appear here once the commissioner publishes the schedule." : "The regular season schedule is complete."}

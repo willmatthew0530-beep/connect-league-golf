@@ -10,12 +10,12 @@ import type {
 // on Vercel. Every page shows a banner while it is on. Names, scores and
 // course numbers here are invented and are not league or course data.
 
-export type SampleMode = "season" | "empty" | "playoffs" | "champion" | "history";
+export type SampleMode = "season" | "empty" | "playoffs" | "champion" | "history" | "live";
 
 export function sampleMode(): SampleMode | null {
   if (process.env.VERCEL) return null;
   const mode = process.env.LOCAL_SAMPLE_DATA;
-  return mode === "season" || mode === "empty" || mode === "playoffs" || mode === "champion" || mode === "history" ? mode : null;
+  return mode === "season" || mode === "empty" || mode === "playoffs" || mode === "champion" || mode === "history" || mode === "live" ? mode : null;
 }
 
 const id = (prefix: string, n: number) => `00000000-0000-4000-8000-${prefix}${String(n).padStart(12 - prefix.length, "0")}`;
@@ -196,6 +196,20 @@ function build(sampleMode: SampleMode) {
   const playedWeeks = playoffDepth ? 9 : mode === "season" ? 5 : 0;
   const pastPlay = mode === "season" ? playSeason(past, pastTeams, "7", 2026, 7, 9, 2) : null;
   const { bracket, seedRows, playoffRows, playoffEvents } = playSeason(season, teams, "", 2027, 6, playedWeeks, playoffDepth);
+  // "live": the viewer's week-6 match is under way, five holes in.
+  if (sampleMode === "live") {
+    const live = matches.find((m) => m.season_id === season.id && m.week_number === 6 && (m.team_a_id === teams[0].id || m.team_b_id === teams[0].id));
+    if (live) {
+      live.status = "in_progress";
+      const grossA = [4, 5, 3, 4, 4], grossB = [5, 4, 3, 5, 4];
+      for (const c of scorecards.filter((x) => x.match_id === live.id && x.hole_sequence <= 5)) {
+        const i = c.hole_sequence - 1;
+        c.team_a_gross = c.team_a_net = grossA[i];
+        c.team_b_gross = c.team_b_net = grossB[i];
+        c.hole_winner = grossA[i] < grossB[i] ? "team_a" : grossB[i] < grossA[i] ? "team_b" : "halved";
+      }
+    }
+  }
 
   const standings: StandingDbRow[] = teams.map((t) => {
     const mine = matches.filter((m) => m.status === "final" && (m.team_a_id === t.id || m.team_b_id === t.id));
@@ -374,7 +388,7 @@ export function sampleSource(mode: SampleMode): LeagueSource {
     kind: "sample",
     async viewer() {
       return {
-        profile: { id: "sample-viewer", full_name: "Sample Admin", email: "admin@example.com", role: "admin", is_active: true },
+        profile: { id: "sample-viewer", full_name: "Sample Admin", email: "admin@example.com", role: process.env.LOCAL_SAMPLE_ROLE === "player" ? "player" as const : "admin" as const, is_active: true },
         playerId: d.players[0].id,
       };
     },

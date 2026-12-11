@@ -5,7 +5,8 @@ import { ChevronLeft, Clock, MapPin, Pencil } from "lucide-react";
 import { nineLabel, roundLabel } from "@/components/league";
 import { Card, CardHeader, formatHandicap, StatusBadge, TeamMark } from "@/components/ui";
 import { getCourses, getMatchDetail, getMatchEvents, getPlayers, getSeasonData, getSeasonRules, getViewer, isSampleData } from "@/lib/data/league";
-import { formatMatchDate, formatTeeTime, teamPlayersLabel } from "@/lib/league/dashboard";
+import { formatMatchDate, formatTeeTime, leagueToday, matchPhase, teamPlayersLabel } from "@/lib/league/dashboard";
+import { BeginMatch } from "./begin-match";
 import { formatStatus, matchPosition } from "@/lib/league/match-play";
 import { getLeaguePhotos, getMatchComments } from "@/lib/data/social";
 import { MatchComments, MatchPhotos } from "@/components/match-social";
@@ -13,8 +14,9 @@ import { LiveScorecard } from "./live-scorecard";
 
 export const metadata = { title: "Match" };
 
-export default async function MatchPage({ params }: PageProps<"/matches/[id]">) {
+export default async function MatchPage({ params, searchParams }: PageProps<"/matches/[id]">) {
   const { id } = await params;
+  const play = (await searchParams).play === "1";
   const match = await getMatchDetail(id);
   if (!match) notFound();
   const [{ teams }, viewer, players, courses, rules, events, comments, photos] = await Promise.all([
@@ -58,7 +60,17 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
 
   // On a phone, someone keeping score wants the hole in view straight away,
   // so the header drops the logos and player names until the match is final.
-  const scoring = Boolean(viewer?.isAdmin || onA || onB) && (match.status === "scheduled" || match.status === "in_progress" || match.status === "submitted");
+  const today = leagueToday();
+  const anyScore = match.holes.some((h) => h.teamAGross !== null || h.teamBGross !== null);
+  const phase = matchPhase(match, today, anyScore ? 1 : 0);
+  const participant = onA || onB;
+  const isAdmin = Boolean(viewer?.isAdmin);
+  // The scorecard shows once a match is under way or final. Before that, the
+  // players see a Begin match button on match day; after they tap it, the
+  // scorecard opens. The commissioner can open it any day.
+  const canBegin = (participant && phase === "ready") || (isAdmin && (phase === "ready" || phase === "upcoming"));
+  const showCard = phase === "live" || phase === "final" || (play && canBegin);
+  const scoring = showCard && Boolean(isAdmin || participant) && (match.status === "scheduled" || match.status === "in_progress" || match.status === "submitted");
 
   return (
     <div className="space-y-5">
@@ -103,7 +115,18 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         </div>
       </section>
 
-      <LiveScorecard
+      {!showCard && (
+        <BeginMatch
+          matchId={match.id}
+          phase={phase}
+          dateLabel={formatMatchDate(match.date, { weekday: true })}
+          participant={participant}
+          isAdmin={isAdmin}
+          opponent={onA ? match.teamB.name : onB ? match.teamA.name : null}
+        />
+      )}
+
+      {showCard && <LiveScorecard
         matchId={match.id}
         status={match.status}
         nameA={match.teamA.name}
@@ -120,7 +143,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
         requireConfirmation={rules.requireConfirmation}
         live={!isSampleData()}
         playoff={match.stage === "playoff"}
-      />
+      />}
 
       <Card>
         <CardHeader title="Match details" />

@@ -15,8 +15,8 @@ const GUIDE = [
     steps: ["Standings shows every team's wins, losses, ties and points.", "Teams level on points are separated by the league's tiebreakers, starting with head-to-head. Every team makes the playoffs, seeded 1 to 4 from the final standings."],
   },
   {
-    icon: PencilLine, title: "Enter scores", href: "/matches", link: "Find your match",
-    steps: ["Open your match on the day and enter your team's scramble score hole by hole with the + and − buttons.", "Either partner can enter scores. Handicap strokes are shown as dots on the holes where they apply, and the match result updates as you go."],
+    icon: PencilLine, title: "Keep score on match day", href: "/matches", link: "Open matches",
+    steps: ["On match day, tap Begin match (on Home or Matches) and enter your team's scramble score after each hole with the + and − buttons.", "One partner keeps score for your team; the other team enters theirs, and you both see the card update live. Handicap strokes show as dots on the holes where they apply."],
   },
   {
     icon: CheckCircle2, title: "Confirm the result", href: "/notifications", link: "See notifications",

@@ -4,20 +4,21 @@ import { SeasonCalendar } from "@/components/calendar";
 import { MatchCard } from "@/components/league";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { getCurrentSeason, getSeasonData, getViewer } from "@/lib/data/league";
-import { formatMatchDate, leagueToday } from "@/lib/league/dashboard";
+import { currentMatch, formatMatchDate, leagueToday, matchPhase, nextMatch } from "@/lib/league/dashboard";
+import { MyMatchPanel, PlayButton } from "@/components/match-day";
 import type { MatchSummary } from "@/lib/league/types";
 
 export const metadata = { title: "Matches" };
 
 const VIEWS = [
-  { key: "all", label: "All" },
   { key: "upcoming", label: "Upcoming" },
   { key: "results", label: "Results" },
+  { key: "all", label: "All" },
 ] as const;
 
 export default async function MatchesPage({ searchParams }: PageProps<"/matches">) {
   const sp = await searchParams;
-  const view = VIEWS.some((v) => v.key === sp.view) ? (sp.view as string) : "all";
+  const view = VIEWS.some((v) => v.key === sp.view) ? (sp.view as string) : "upcoming";
   const teamFilter = typeof sp.team === "string" ? sp.team : null;
   const layout = sp.layout === "calendar" ? "calendar" : "list";
 
@@ -34,11 +35,12 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
   const { teams, matches } = await getSeasonData(season.id);
   const myTeam = viewer?.playerId ? teams.find((t) => t.players.some((p) => p.id === viewer.playerId)) ?? null : null;
   const today = leagueToday();
+  const featured = myTeam ? currentMatch(matches, today, myTeam.id) ?? nextMatch(matches, today, myTeam.id) : null;
   const team = teamFilter === "mine" ? myTeam : teams.find((t) => t.slug === teamFilter) ?? null;
 
   let shown = matches;
   if (team) shown = shown.filter((m) => m.teamA.id === team.id || m.teamB.id === team.id);
-  if (view === "upcoming") shown = shown.filter((m) => m.status !== "final" && m.status !== "cancelled" && m.date >= today);
+  if (view === "upcoming") shown = shown.filter((m) => m.status !== "final" && m.status !== "cancelled" && (m.date >= today || m.status === "in_progress" || m.status === "submitted"));
   if (view === "results") shown = shown.filter((m) => m.status === "final").reverse();
 
   const groups = new Map<string, MatchSummary[]>();
@@ -53,7 +55,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
     const t = next.team === undefined ? teamFilter : next.team;
     const l = next.layout ?? layout;
     if (l !== "list") p.set("layout", l);
-    if (v !== "all") p.set("view", v);
+    if (v !== "upcoming") p.set("view", v);
     if (t) p.set("team", t);
     const s = p.toString();
     return s ? `/matches?${s}` : "/matches";
@@ -64,7 +66,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
       <PageHeader
         eyebrow={season.name}
         title="Matches"
-        description="Every matchup, tee time and result for the season."
+        description="Your matches, every tee time and every result. On match day, tap Begin match to start scoring."
         action={
           <div className="inline-flex rounded-lg border border-line bg-white p-1" aria-label="Layout">
             {[{ key: "list", label: "Schedule", Icon: List }, { key: "calendar", label: "Calendar", Icon: CalendarDays }].map(({ key, label, Icon }) => (
@@ -76,6 +78,8 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
           </div>
         }
       />
+
+      {featured && myTeam && <div className="mb-5"><MyMatchPanel match={featured} today={today} myTeamId={myTeam.id} /></div>}
 
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-line bg-white p-1" role="tablist" aria-label="Filter matches">
@@ -120,7 +124,16 @@ export default async function MatchesPage({ searchParams }: PageProps<"/matches"
                 <span className="text-xs font-normal normal-case tracking-normal text-muted">{formatMatchDate(ms[0].date, { weekday: true, year: false })}</span>
               </h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {ms.map((m) => <MatchCard key={m.id} match={m} highlightTeamId={myTeam?.id} />)}
+                {ms.map((m) => {
+                  const mine = myTeam && (m.teamA.id === myTeam.id || m.teamB.id === myTeam.id);
+                  const open = mine && ["ready", "live"].includes(matchPhase(m, today));
+                  return open ? (
+                    <div key={m.id} className="space-y-2">
+                      <MatchCard match={m} highlightTeamId={myTeam?.id} />
+                      <PlayButton match={m} today={today} className="w-full" />
+                    </div>
+                  ) : <MatchCard key={m.id} match={m} highlightTeamId={myTeam?.id} />;
+                })}
               </div>
             </section>
           ))}

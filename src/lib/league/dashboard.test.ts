@@ -188,3 +188,25 @@ describe("formatting", () => {
   });
 });
 
+
+import { currentMatch, matchPhase } from "./dashboard";
+describe("match phase", () => {
+  const m = (status: string, date: string, id = "m", a = "A", b = "B") =>
+    ({ id, status, date, weekNumber: 1, teamA: { id: a }, teamB: { id: b } }) as unknown as Parameters<typeof currentMatch>[0][number];
+  it("opens scoring on match day, not before", () => {
+    expect(matchPhase(m("scheduled", "2027-06-10"), "2027-06-09")).toBe("upcoming");
+    expect(matchPhase(m("scheduled", "2027-06-10"), "2027-06-10")).toBe("ready");
+    expect(matchPhase(m("scheduled", "2027-06-10"), "2027-06-12")).toBe("ready");
+    expect(matchPhase(m("scheduled", "2027-06-10"), "2027-06-10", 2)).toBe("live");
+    expect(matchPhase(m("in_progress", "2027-06-10"), "2027-06-10")).toBe("live");
+    expect(matchPhase(m("submitted", "2027-06-10"), "2027-06-11")).toBe("live");
+    expect(matchPhase(m("final", "2027-06-10"), "2027-06-11")).toBe("final");
+    expect(matchPhase(m("postponed", "2027-06-10"), "2027-06-10")).toBe("off");
+  });
+  it("finds the team's match to play now", () => {
+    const list = [m("final", "2027-06-03", "w5"), m("scheduled", "2027-06-10", "w6"), m("scheduled", "2027-06-17", "w7")];
+    expect(currentMatch(list, "2027-06-09", "A")).toBeNull();
+    expect(currentMatch(list, "2027-06-10", "A")?.id).toBe("w6");
+    expect(currentMatch(list, "2027-06-10", "C")).toBeNull();
+  });
+});

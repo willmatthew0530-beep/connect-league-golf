@@ -8,6 +8,10 @@ const LEAGUE_TIME_ZONE = "America/Toronto";
 
 /** Today's date (YYYY-MM-DD) at Hidden Lake. */
 export function leagueToday(now: Date = new Date()): string {
+  // Local layout previews can pretend it's another day (never on Vercel).
+  if (typeof process !== "undefined" && !process.env.VERCEL && process.env.LOCAL_TODAY && /^\d{4}-\d{2}-\d{2}$/.test(process.env.LOCAL_TODAY)) {
+    return process.env.LOCAL_TODAY;
+  }
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: LEAGUE_TIME_ZONE,
     year: "numeric",
@@ -73,6 +77,29 @@ export function upcomingMatches(matches: MatchSummary[], today: string, limit = 
 export function nextMatch(matches: MatchSummary[], today: string, teamId?: string | null): MatchSummary | null {
   const mine = teamId ? matches.filter((m) => m.teamA.id === teamId || m.teamB.id === teamId) : matches;
   return upcomingMatches(mine, today, 1)[0] ?? null;
+}
+
+/**
+ * Where a match stands for the people playing it:
+ * - "upcoming": before match day; scoring isn't open yet
+ * - "ready": match day (or later) and nobody has started; show Begin match
+ * - "live": scores are going in or waiting on confirmation; show Continue
+ * - "final", or "off" for a postponed or cancelled match
+ */
+export type MatchPhase = "upcoming" | "ready" | "live" | "final" | "off";
+
+export function matchPhase(m: Pick<MatchSummary, "status" | "date">, today: string, holesScored = 0): MatchPhase {
+  if (m.status === "final") return "final";
+  if (m.status === "cancelled" || m.status === "postponed") return "off";
+  if (m.status === "in_progress" || m.status === "submitted" || holesScored > 0) return "live";
+  return m.date <= today ? "ready" : "upcoming";
+}
+
+/** A team's match to play now: one already under way, or one due today or overdue. */
+export function currentMatch(matches: MatchSummary[], today: string, teamId: string | null | undefined): MatchSummary | null {
+  if (!teamId) return null;
+  const mine = matches.filter((m) => m.teamA.id === teamId || m.teamB.id === teamId).sort(byDateThenWeek);
+  return mine.find((m) => matchPhase(m, today) === "live") ?? mine.find((m) => matchPhase(m, today) === "ready") ?? null;
 }
 
 /** Final results, most recent first. */
