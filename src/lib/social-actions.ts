@@ -199,18 +199,39 @@ export async function shareLeaguePhoto(_: ActionState, formData: FormData): Prom
   const matchId = formData.get("match_id") ? uuid.parse(formData.get("match_id")) : null;
   return attempt(async () => {
     const { db, userId } = await member();
-    const { file, ext } = photoFile(formData, 8);
-    const caption = z.string().trim().max(200, "Keep the caption under 200 characters.").parse(formData.get("caption") ?? "") || null;
-    const path = `${userId}/${Date.now()}.${ext}`;
-    const { error: upErr } = await db.storage.from("league-photos").upload(path, file, { contentType: file.type, upsert: false });
-    if (upErr) throw new Error(upErr.message);
+    const caption = z.string().trim().max(500, "Keep it under 500 characters.").parse(formData.get("caption") ?? "") || null;
+    const raw = formData.get("photo");
+    const hasPhoto = raw instanceof File && raw.size > 0;
+    if (!hasPhoto && !caption) throw new Error("Add a photo or write something about your round.");
+    let path: string | null = null;
+    if (hasPhoto) {
+      const { file, ext } = photoFile(formData, 8);
+      path = `${userId}/${Date.now()}.${ext}`;
+      const { error: upErr } = await db.storage.from("league-photos").upload(path, file, { contentType: file.type, upsert: false });
+      if (upErr) throw new Error(upErr.message);
+    }
     const { error } = await db.from("league_photos").insert({ uploader_id: userId, match_id: matchId, path, caption });
     if (error) {
-      await db.storage.from("league-photos").remove([path]);
+      if (path) await db.storage.from("league-photos").remove([path]);
       throw new Error(error.message);
     }
-    return "Photo shared.";
+    return "Posted to the Clubhouse.";
   }, matchId ? [`/matches/${matchId}`, "/clubhouse"] : ["/clubhouse"]);
+}
+
+/** Likes a Clubhouse post, or takes the like back if you already liked it. */
+export async function toggleLike(_: ActionState, formData: FormData): Promise<ActionState> {
+  return attempt(async () => {
+    const { db, userId } = await member();
+    const id = uuid.parse(formData.get("id"));
+    const { data, error } = await db.from("clubhouse_likes").delete().eq("photo_id", id).eq("user_id", userId).select("photo_id");
+    if (error) throw new Error(error.message);
+    if (!data?.length) {
+      const { error: insErr } = await db.from("clubhouse_likes").insert({ photo_id: id, user_id: userId });
+      if (insErr) throw new Error(insErr.message);
+    }
+    return "";
+  }, ["/clubhouse"]);
 }
 
 export async function removeLeaguePhoto(_: ActionState, formData: FormData): Promise<ActionState> {
@@ -219,9 +240,9 @@ export async function removeLeaguePhoto(_: ActionState, formData: FormData): Pro
     const id = uuid.parse(formData.get("id"));
     const { data, error } = await db.from("league_photos").delete().eq("id", id).select("path, match_id");
     if (error) throw new Error(error.message);
-    if (!data?.length) throw new Error("You can only remove photos you shared.");
-    await db.storage.from("league-photos").remove([data[0].path as string]);
-    return "Photo removed.";
+    if (!data?.length) throw new Error("You can only remove posts you shared.");
+    if (data[0].path) await db.storage.from("league-photos").remove([data[0].path as string]);
+    return "Post removed.";
   }, ["/clubhouse", "/matches"]);
 }
 

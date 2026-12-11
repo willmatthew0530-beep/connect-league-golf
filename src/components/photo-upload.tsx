@@ -29,8 +29,13 @@ async function shrink(file: File, max: number): Promise<File> {
  * phone photo uploads quickly and fits the server's size limit.
  */
 export function PhotoUploadForm({
-  action, hidden, children, submitLabel, maxSide = 1600,
-}: { action: Action; hidden?: Record<string, string>; children?: ReactNode; submitLabel: string; maxSide?: number }) {
+  action, hidden, children, submitLabel, maxSide = 1600, optional = false, chooseLabel = "Choose a photo",
+}: {
+  action: Action; hidden?: Record<string, string>; children?: ReactNode; submitLabel: string; maxSide?: number;
+  /** The photo can be left out (a text-only post). */
+  optional?: boolean;
+  chooseLabel?: string;
+}) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(action, {});
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState<string | null>(null);
@@ -57,13 +62,13 @@ export function PhotoUploadForm({
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-line bg-surface px-3 text-sm text-forest-700 hover:border-forest-600">
         <ImagePlus className="size-4" aria-hidden />
-        <span className="truncate">{name ?? "Choose a photo"}</span>
-        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required className="sr-only" onChange={(e) => setName(e.target.files?.[0]?.name ?? null)} />
+        <span className="truncate">{name ?? chooseLabel}</span>
+        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required={!optional} className="sr-only" onChange={(e) => setName(e.target.files?.[0]?.name ?? null)} />
       </label>
       {children}
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending || busy} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-forest-700 px-4 text-sm font-semibold text-white hover:bg-forest-900 disabled:opacity-60">
-          {busy ? "Preparing…" : pending ? "Uploading…" : submitLabel}
+          {busy ? "Preparing…" : pending ? "Posting…" : submitLabel}
         </button>
         {state.ok && !pending && <p role="status" className="text-sm text-win">{state.ok}</p>}
       </div>

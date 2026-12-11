@@ -194,6 +194,14 @@ select tests.fails($$select public.set_my_photo('00000000-0000-0000-0000-0000000
 select tests.ok(public.set_my_photo('00000000-0000-0000-0000-000000000101/me.jpg') is null, 'players set their own profile photo');
 select tests.fails($$insert into public.league_photos (path) values ('someone-else/x.jpg')$$, 'row-level security', 'league photos are uploaded to your own folder');
 select tests.ok(tests.affected($$insert into public.league_photos (path, caption, match_id) values ('00000000-0000-0000-0000-000000000011' || '/shot.jpg', 'Hole 9', tests.slot('SF1'))$$) = 1, 'members share a photo on a match');
+
+-- Clubhouse feed: text highlights and likes.
+select tests.ok(tests.affected($$insert into public.league_photos (caption) values ('Chip-in on 7 to win it')$$) = 1, 'members post a text-only highlight');
+select tests.fails($$insert into public.league_photos (caption) values ('   ')$$, 'league_photos_has_content', 'a post needs a photo or some words');
+select tests.ok(tests.affected($$insert into public.clubhouse_likes (photo_id) select id from public.league_photos where caption = 'Chip-in on 7 to win it'$$) = 1, 'members like a post');
+select tests.fails($$insert into public.clubhouse_likes (photo_id) select id from public.league_photos where caption = 'Chip-in on 7 to win it'$$, 'duplicate key', 'one like per member per post');
+select tests.fails($$insert into public.clubhouse_likes (photo_id, user_id) select id, '00000000-0000-0000-0000-000000000001' from public.league_photos where caption = 'Hole 9'$$, 'row-level security', 'members cannot like on someone else''s behalf');
+select tests.ok(tests.affected($$delete from public.clubhouse_likes where user_id = '00000000-0000-0000-0000-000000000011'$$) = 1, 'members take back their like');
 reset role;
 
 -- Championship.

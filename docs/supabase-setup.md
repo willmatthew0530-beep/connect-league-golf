@@ -107,7 +107,7 @@ security allows.
 Either:
 
 - Open `/status` on the running app (local or Vercel). It should say
-  **Connected to Supabase**, schema version `20261209000000`, 30 tables.
+  **Connected to Supabase**, schema version `20261211000000`, 31 tables.
 - Or run `select public.app_health();` in the SQL Editor.
 
 ## 6. Check the live site from outside

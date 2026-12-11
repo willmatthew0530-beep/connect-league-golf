@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BarChart3, CalendarDays, CheckCircle2, ListOrdered, Network, PencilLine } from "lucide-react";
+import { ArrowRight, BarChart3, CalendarDays, Camera, CheckCircle2, ListOrdered, Network, PencilLine } from "lucide-react";
 import { Card } from "@/components/ui";
 import { getCurrentSeason, getPlayers, getViewer } from "@/lib/data/league";
 
@@ -16,11 +16,15 @@ const GUIDE = [
   },
   {
     icon: PencilLine, title: "Keep score on match day", href: "/matches", link: "Open matches",
-    steps: ["On match day, tap Begin match (on Home or Matches) and enter your team's scramble score after each hole with the + and − buttons.", "One partner keeps score for your team; the other team enters theirs, and you both see the card update live. Handicap strokes show as dots on the holes where they apply."],
+    steps: ["On match day, tap Begin match (on Home or Matches). After each hole, set your team's scramble score with − and +, then tap the gold Enter button in the middle. Made a mistake? Tap Edit on that hole.", "One partner keeps score for your team; the other team enters theirs, and you both see the card update live. Handicap strokes show as dots on the holes where they apply."],
   },
   {
-    icon: CheckCircle2, title: "Confirm the result", href: "/notifications", link: "See notifications",
-    steps: ["After the ninth hole, tap “Confirm the scorecard”. Once the other team confirms too, the result is final and the standings update.", "If something looks wrong, don't confirm. Tell the commissioner, who can correct it."],
+    icon: CheckCircle2, title: "End the match", href: "/matches", link: "Open matches",
+    steps: ["The End match button sits under hole 9 and unlocks once all nine of your holes are entered. Tapping it locks your team's scores for good.", "When both teams have ended the match, the result is final and the standings update. If something looks wrong before then, fix it with Edit, or tell the commissioner."],
+  },
+  {
+    icon: Camera, title: "Post in the Clubhouse", href: "/clubhouse", link: "Open the Clubhouse",
+    steps: ["The Clubhouse is the league's photo feed. Tap “Share a photo or a highlight”, add a photo or just write what happened, and tag the match if you like.", "Like other teams' posts, or filter the feed to one team. Only league members can see it."],
   },
   {
     icon: BarChart3, title: "View player statistics", href: "/stats", link: "Open stats",

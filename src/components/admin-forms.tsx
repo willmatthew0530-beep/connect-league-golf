@@ -19,7 +19,7 @@ const BUTTON = {
  * checks the same word, so the safeguard can't be skipped.
  */
 export function ActionForm({
-  action, children, submitLabel, pendingLabel, variant = "primary", confirm, resetOnSuccess, className = "", hidden, typeToConfirm, warning,
+  action, children, submitLabel, pendingLabel, variant = "primary", confirm, resetOnSuccess, className = "", hidden, typeToConfirm, warning, disabled = false, buttonClassName = "",
 }: {
   action: Action;
   children?: ReactNode;
@@ -32,6 +32,9 @@ export function ActionForm({
   hidden?: Record<string, string>;
   typeToConfirm?: string;
   warning?: ReactNode;
+  disabled?: boolean;
+  /** Extra classes for the submit button, e.g. to make it full width. */
+  buttonClassName?: string;
 }) {
   const [state, formAction, pending] = useActionState<ActionState, FormData>(action, {});
   const [typed, setTyped] = useState("");
@@ -64,8 +67,8 @@ export function ActionForm({
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="submit"
-          disabled={pending || locked}
-          className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-60 ${BUTTON[variant]}`}
+          disabled={pending || locked || disabled}
+          className={`inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-60 ${BUTTON[variant]} ${buttonClassName}`}
         >
           {pending ? pendingLabel ?? "Saving…" : submitLabel}
         </button>

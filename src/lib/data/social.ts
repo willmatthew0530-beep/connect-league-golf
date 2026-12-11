@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { emailConfigured } from "@/lib/email";
 import { effectivePreferences, KIND_INFO, type NotificationKind, type Preference } from "@/lib/notifications";
-import { getSource, getViewer } from "./league";
+import { getCurrentSeason, getSeasonData, getSource, getViewer } from "./league";
 
 // Notifications, announcements, comments and photos. Only names are ever
 // shown for other members; email addresses are never read here.
@@ -72,14 +72,30 @@ export const getMatchComments = cache(async (matchId: string): Promise<CommentVi
   });
 });
 
-export interface PhotoView { id: string; url: string | null; caption: string | null; uploader: string; matchId: string | null; at: string; canRemove: boolean }
+export interface PhotoView {
+  id: string; url: string | null; caption: string | null; uploader: string; uploaderPhoto: string | null; playerId: string | null;
+  teamName: string | null; matchId: string | null; matchLabel: string | null; at: string; canRemove: boolean; likes: number; likedByMe: boolean;
+}
 
+/** Clubhouse posts (photos and text highlights), newest first. */
 export const getLeaguePhotos = cache(async (matchId: string | null, limit = 24): Promise<PhotoView[]> => {
   const src = await getSource();
-  const [rows, name, viewer] = await Promise.all([src.leaguePhotos({ matchId: matchId ?? undefined, limit }), getMemberNames(), getViewer()]);
-  const urls = await src.leaguePhotoUrls(rows.map((r) => r.path));
-  return rows.map((p) => ({
-    id: p.id, url: urls.get(p.path) ?? null, caption: p.caption, uploader: name(p.uploader_id).name, matchId: p.match_id, at: p.created_at,
-    canRemove: p.uploader_id === viewer?.userId || Boolean(viewer?.isAdmin),
-  }));
+  const [rows, name, viewer, season] = await Promise.all([src.leaguePhotos({ matchId: matchId ?? undefined, limit }), getMemberNames(), getViewer(), getCurrentSeason()]);
+  const [urls, likes, data] = await Promise.all([
+    src.leaguePhotoUrls(rows.map((r) => r.path ?? "").filter(Boolean)),
+    src.clubhouseLikes(rows.map((r) => r.id)),
+    season ? getSeasonData(season.id) : Promise.resolve(null),
+  ]);
+  const teamOf = (playerId: string | null) => (playerId ? data?.teams.find((t) => t.players.some((p) => p.id === playerId))?.name ?? null : null);
+  const matchOf = new Map((data?.matches ?? []).map((m) => [m.id, `${m.stage === "playoff" ? "Playoffs" : `Week ${m.weekNumber}`}: ${m.teamA.name} vs ${m.teamB.name}`]));
+  return rows.map((p) => {
+    const who = name(p.uploader_id);
+    const mine = likes.filter((l) => l.photo_id === p.id);
+    return {
+      id: p.id, url: p.path ? urls.get(p.path) ?? null : null, caption: p.caption, uploader: who.name, uploaderPhoto: who.photoUrl, playerId: who.playerId,
+      teamName: teamOf(who.playerId), matchId: p.match_id, matchLabel: p.match_id ? matchOf.get(p.match_id) ?? null : null, at: p.created_at,
+      canRemove: p.uploader_id === viewer?.userId || Boolean(viewer?.isAdmin),
+      likes: mine.length, likedByMe: Boolean(viewer && mine.some((l) => l.user_id === viewer.userId)),
+    };
+  });
 });

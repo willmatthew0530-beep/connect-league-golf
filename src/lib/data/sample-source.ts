@@ -1,7 +1,7 @@
 import "server-only";
 import { computeStandings, standingsRules } from "@/lib/league/standings";
 import type {
-  AnnouncementRow, AuditRow, CommentRow, NotificationRow, AwardTypeRow, PlayerOfWeekRow, SeasonArchiveRow, SeasonAwardRow, CourseRow, HandicapRow, HoleRow, LeagueSource, MatchRow, PlayerRoundRow, PlayerRow, PlayoffBracketRow, PlayoffEventRow, PlayoffRow, PlayoffSeedRow, ScorecardRow, SeasonRow,
+  AnnouncementRow, AuditRow, ClubhouseLikeRow, CommentRow, LeaguePhotoRow, NotificationRow, AwardTypeRow, PlayerOfWeekRow, SeasonArchiveRow, SeasonAwardRow, CourseRow, HandicapRow, HoleRow, LeagueSource, MatchRow, PlayerRoundRow, PlayerRow, PlayoffBracketRow, PlayoffEventRow, PlayoffRow, PlayoffSeedRow, ScorecardRow, SeasonRow,
   StandingDbRow, StatsRow, TeamRow,
 } from "./rows";
 
@@ -29,6 +29,13 @@ function rng(seed: number) {
   };
 }
 
+const svg = (body: string) => `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">${body}</svg>`)}`;
+/** Drawn stand-ins for photos in the sample league. */
+const SAMPLE_ART: Record<string, string> = {
+  "sample/sunset.svg": svg(`<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c36b"/><stop offset=".55" stop-color="#e8875a"/><stop offset="1" stop-color="#8a4b5c"/></linearGradient></defs><rect width="800" height="600" fill="url(#s)"/><circle cx="520" cy="330" r="70" fill="#ffe2a3"/><path d="M0 360 C200 320 380 380 800 330 L800 600 L0 600Z" fill="#2c5a3a"/><path d="M0 420 C260 380 520 450 800 410 L800 600 L0 600Z" fill="#1d4a2f"/><path d="M60 600 C260 470 520 470 760 600Z" fill="#3f7a4a"/><g fill="#0f2a1b"><path d="M70 360 l30 -110 l30 110z"/><path d="M120 365 l25 -90 l25 90z"/><path d="M660 340 l35 -120 l35 120z"/><path d="M715 345 l25 -85 l25 85z"/></g><line x1="430" y1="470" x2="430" y2="360" stroke="#f3f3f3" stroke-width="5"/><path d="M432 362 l55 18 l-55 18z" fill="#c8a24a"/><ellipse cx="430" cy="472" rx="14" ry="5" fill="#0f2a1b"/>`),
+  "sample/flag.svg": svg(`<rect width="800" height="600" fill="#bfe0f2"/><path d="M0 330 C220 290 520 340 800 300 L800 600 L0 600Z" fill="#4c8a4f"/><ellipse cx="400" cy="440" rx="260" ry="80" fill="#6fb36a"/><g fill="#24502d"><circle cx="90" cy="300" r="60"/><circle cx="160" cy="285" r="70"/><circle cx="690" cy="280" r="75"/><circle cx="620" cy="300" r="55"/></g><line x1="420" y1="450" x2="420" y2="170" stroke="#ffffff" stroke-width="8"/><path d="M424 175 l130 40 l-130 40z" fill="#d23b3b"/><ellipse cx="420" cy="452" rx="20" ry="7" fill="#1d3d22"/><circle cx="330" cy="455" r="10" fill="#ffffff"/>`),
+};
+
 function build(sampleMode: SampleMode) {
   // The playoff modes are a full season plus a bracket.
   const mode: "season" | "empty" = sampleMode === "empty" ? "empty" : "season";
@@ -49,6 +56,8 @@ function build(sampleMode: SampleMode) {
 
   players[0].user_id = "sample-viewer";
   players[2].user_id = "sample-player-2";
+  players[4].user_id = "sample-player-3";
+  players[7].user_id = "sample-player-4";
 
   const season: SeasonRow = {
     id: id("5", 1),
@@ -201,12 +210,15 @@ function build(sampleMode: SampleMode) {
     const live = matches.find((m) => m.season_id === season.id && m.week_number === 6 && (m.team_a_id === teams[0].id || m.team_b_id === teams[0].id));
     if (live) {
       live.status = "in_progress";
-      const grossA = [4, 5, 3, 4, 4], grossB = [5, 4, 3, 5, 4];
-      for (const c of scorecards.filter((x) => x.match_id === live.id && x.hole_sequence <= 5)) {
+      // LOCAL_SAMPLE_HOLES_A / _B (local previews only) set how many holes each side has entered.
+      const upTo = (v: string | undefined) => Math.min(9, Math.max(0, Number(v ?? 5) || 0));
+      const doneA = upTo(process.env.LOCAL_SAMPLE_HOLES_A), doneB = upTo(process.env.LOCAL_SAMPLE_HOLES_B);
+      const grossA = [4, 5, 3, 4, 4, 5, 4, 3, 5], grossB = [5, 4, 3, 5, 4, 4, 4, 3, 4];
+      for (const c of scorecards.filter((x) => x.match_id === live.id && x.hole_sequence <= 9)) {
         const i = c.hole_sequence - 1;
-        c.team_a_gross = c.team_a_net = grossA[i];
-        c.team_b_gross = c.team_b_net = grossB[i];
-        c.hole_winner = grossA[i] < grossB[i] ? "team_a" : grossB[i] < grossA[i] ? "team_b" : "halved";
+        if (i < doneA) c.team_a_gross = c.team_a_net = grossA[i];
+        if (i < doneB) c.team_b_gross = c.team_b_net = grossB[i];
+        if (i < doneA && i < doneB) c.hole_winner = grossA[i] < grossB[i] ? "team_a" : grossB[i] < grossA[i] ? "team_b" : "halved";
       }
     }
   }
@@ -332,6 +344,19 @@ function build(sampleMode: SampleMode) {
       { id: id("a2", 2), match_id: firstFinal.id, author_id: "sample-player-2", body: "We'll get you next time. That chip-in was unreal.", created_at: `${firstFinal.match_date}T23:41:00Z`, edited_at: null, removed_at: null },
     );
   }
+  // Clubhouse posts: drawn illustrations stand in for photos.
+  const week5 = matches.find((m) => m.season_id === season.id && m.week_number === 5 && m.status === "final" && (m.team_a_id === teams[0].id || m.team_b_id === teams[0].id));
+  const photos: LeaguePhotoRow[] = mode === "season" ? [
+    { id: id("a3", 1), uploader_id: "sample-player-2", match_id: null, path: null, caption: "Cedar is coming for that top seed. Enjoy it while it lasts, Birch.", created_at: "2027-06-10T13:05:00Z" },
+    { id: id("a3", 2), uploader_id: "sample-viewer", match_id: week5?.id ?? null, path: "sample/sunset.svg", caption: "Sunset walk up 9 after last week's match.", created_at: "2027-06-04T00:10:00Z" },
+    { id: id("a3", 3), uploader_id: "sample-player-3", match_id: null, path: null, caption: "Chipped in from the fringe on 6 for birdie. Partner says it was luck. Partner is wrong.", created_at: "2027-06-03T23:55:00Z" },
+    { id: id("a3", 4), uploader_id: "sample-player-4", match_id: null, path: "sample/flag.svg", caption: "Team Pine, ready for week 6.", created_at: "2027-06-02T21:30:00Z" },
+  ] : [];
+  const likes: ClubhouseLikeRow[] = mode === "season" ? [
+    { photo_id: id("a3", 2), user_id: "sample-player-2" }, { photo_id: id("a3", 2), user_id: "sample-player-3" }, { photo_id: id("a3", 2), user_id: "sample-player-4" },
+    { photo_id: id("a3", 3), user_id: "sample-viewer" }, { photo_id: id("a3", 3), user_id: "sample-player-2" },
+    { photo_id: id("a3", 1), user_id: "sample-player-4" },
+  ] : [];
   const notifications: NotificationRow[] = mode === "season" ? [
     { id: 5, kind: "match_reminder", title: "Tomorrow: Week 6: Team Birch vs Team Pine", body: "Thursday, June 10 at 5:00 PM at Course B (sample), starting on hole 1.", link: "/matches", read_at: null, created_at: "2027-06-09T13:00:00Z" },
     { id: 4, kind: "announcement", title: "Season dinner on the patio", body: "Join us after the final regular-season round for burgers on the clubhouse patio.", link: "/clubhouse", read_at: null, created_at: "2027-06-10T14:00:00Z" },
@@ -372,7 +397,7 @@ function build(sampleMode: SampleMode) {
 
   return {
     audit,
-    announcements, comments, notifications,
+    announcements, comments, notifications, photos, likes,
     players, seasons, teams: [...teams, ...pastTeams], courses, holes, matches, scorecards, standings, stats, handicaps,
     playoffs: [...(pastPlay?.playoffRows ?? []), ...playoffRows], playerRounds,
     brackets: [bracket, pastPlay?.bracket ?? null].filter((b): b is PlayoffBracketRow => Boolean(b)),
@@ -430,8 +455,9 @@ export function sampleSource(mode: SampleMode): LeagueSource {
     notificationPreferences: async () => [{ kind: "result_league", in_app: true, email: false }],
     announcements: async (limit) => d.announcements.slice(0, limit),
     matchComments: async (matchId) => d.comments.filter((c) => c.match_id === matchId),
-    leaguePhotos: async () => [],
-    leaguePhotoUrls: async () => new Map(),
+    leaguePhotos: async ({ matchId, limit }) => d.photos.filter((p) => !matchId || p.match_id === matchId).slice(0, limit),
+    leaguePhotoUrls: async (paths) => new Map(paths.filter((p) => SAMPLE_ART[p]).map((p) => [p, SAMPLE_ART[p]])),
+    clubhouseLikes: async (ids) => d.likes.filter((l) => ids.includes(l.photo_id)),
     playerEmails: async () => new Map(d.players.map((p, i) => [p.id, `sample${i + 1}@example.com`])),
     auditLog: async ({ limit, beforeId, tables }) =>
       d.audit.filter((a) => (!beforeId || a.id < beforeId) && (!tables?.length || tables.includes(a.table_name))).slice(0, limit),

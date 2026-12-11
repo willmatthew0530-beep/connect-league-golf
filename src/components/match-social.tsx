@@ -84,8 +84,8 @@ export function MatchPhotos({ matchId, photos, canPost }: { matchId: string; pho
                 {p.url
                   // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URLs
                   ? <a href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt={p.caption ?? `Photo shared by ${p.uploader}`} className="aspect-square w-full object-cover" /></a>
-                  : <div className="aspect-square" />}
-                <p className="truncate px-2 py-1 text-xs text-muted">{p.caption ?? p.uploader}</p>
+                  : <p className="flex aspect-square items-center overflow-hidden bg-forest-900 p-3 text-sm font-medium leading-snug text-white">“{p.caption}”</p>}
+                <p className="truncate px-2 py-1 text-xs text-muted">{p.url ? p.caption ?? p.uploader : p.uploader}</p>
                 {p.canRemove && <div className="px-2 pb-2"><ActionForm action={removeLeaguePhoto} hidden={{ id: p.id }} submitLabel="Remove" variant="danger" confirm="Remove this photo?" /></div>}
               </li>
             ))}

@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BarChart3, CalendarDays, CircleHelp, Ellipsis, House, ListOrdered, LogOut, ShieldCheck } from "lucide-react";
+import { BarChart3, CalendarDays, CircleHelp, Ellipsis, House, ListOrdered, LogOut, ShieldCheck, Users } from "lucide-react";
 import { signOut } from "@/lib/auth-actions";
 
 const ITEMS = [
   { href: "/", label: "Home", icon: House },
   { href: "/matches", label: "Matches", icon: CalendarDays },
+  { href: "/clubhouse", label: "Clubhouse", icon: Users },
   { href: "/standings", label: "Standings", icon: ListOrdered },
   { href: "/stats", label: "Stats", icon: BarChart3 },
   { href: "/welcome", label: "How it works", icon: CircleHelp, menuOnly: true },

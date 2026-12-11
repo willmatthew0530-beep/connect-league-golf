@@ -163,6 +163,8 @@ export async function supabaseSource(): Promise<LeagueSource> {
       if (matchId) q = q.eq("match_id", matchId);
       return rows(q);
     },
+    clubhouseLikes: (photoIds) =>
+      photoIds.length ? rows(db.from("clubhouse_likes").select("photo_id, user_id").in("photo_id", photoIds)) : Promise.resolve([]),
     async leaguePhotoUrls(paths) {
       const unique = [...new Set(paths.filter(Boolean))];
       if (unique.length === 0) return new Map();

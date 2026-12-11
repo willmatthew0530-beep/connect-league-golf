@@ -68,7 +68,8 @@ export interface NotificationRow { id: number; kind: string; title: string; body
 export interface PreferenceRow { kind: string; in_app: boolean; email: boolean }
 export interface AnnouncementRow { id: string; title: string; body: string; pinned: boolean; author_id: string | null; created_at: string; updated_at: string }
 export interface CommentRow { id: string; match_id: string; author_id: string; body: string; created_at: string; edited_at: string | null; removed_at: string | null }
-export interface LeaguePhotoRow { id: string; uploader_id: string; match_id: string | null; path: string; caption: string | null; created_at: string }
+export interface LeaguePhotoRow { id: string; uploader_id: string; match_id: string | null; path: string | null; caption: string | null; created_at: string }
+export interface ClubhouseLikeRow { photo_id: string; user_id: string }
 export interface AuditRow {
   id: number; table_name: string; row_id: string; action: "INSERT" | "UPDATE" | "DELETE"; actor_id: string | null;
   old_data: Record<string, unknown> | null; new_data: Record<string, unknown> | null; at: string;
@@ -112,6 +113,7 @@ export interface LeagueSource {
   matchComments(matchId: string): Promise<CommentRow[]>;
   leaguePhotos(filter: { matchId?: string; limit: number }): Promise<LeaguePhotoRow[]>;
   leaguePhotoUrls(paths: string[]): Promise<Map<string, string>>;
+  clubhouseLikes(photoIds: string[]): Promise<ClubhouseLikeRow[]>;
   memberCounts(): Promise<{ members: number; admins: number }>;
   allTeams(): Promise<TeamRow[]>;
   allMatches(): Promise<MatchRow[]>;
